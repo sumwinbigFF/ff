@@ -624,6 +624,27 @@ paths:
         "404":
           description: Plan not found
 
+  /events/pantry-click:
+    post:
+      operationId: recordPantryClick
+      tags: [events]
+      summary: Record a "Get Ingredients" / Pantry tile click for conversion tracking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordPantryClickBody"
+      responses:
+        "200":
+          description: Click recorded (idempotent per user+challenge)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordPantryClickResponse"
+        "404":
+          description: Challenge not found
+
   /challenges/{id}/survey:
     get:
       operationId: getArenaSurvey
@@ -1750,3 +1771,28 @@ components:
       required:
         - items
         - fineFeudTickets
+
+    RecordPantryClickBody:
+      type: object
+      description: PDF#6 — Pantry click conversion tracking payload.
+      properties:
+        challengeId:
+          type: integer
+      required:
+        - challengeId
+
+    RecordPantryClickResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        clickCount:
+          type: integer
+          description: Total clicks by this user on this Arena (cumulative).
+        firstClickAt:
+          type: string
+          format: date-time
+      required:
+        - ok
+        - clickCount
+        - firstClickAt

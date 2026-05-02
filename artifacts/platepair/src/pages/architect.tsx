@@ -129,6 +129,9 @@ function BagelEclairTiles() {
 
 function ChefBadgeSection({ isElite }: { isElite: boolean }) {
   const { t } = useI18n();
+  // PDF#6 — No "stay tuned" placeholders. Each category is a real link to
+  // the filtered Feed view, so a user can immediately go fight for the
+  // badge in any of the six tracks.
   return (
     <section
       className="rounded-2xl border border-border bg-card p-5 space-y-3"
@@ -141,21 +144,24 @@ function ChefBadgeSection({ isElite }: { isElite: boolean }) {
         <div>
           <h3 className="font-display font-semibold text-base leading-tight">Monthly Chef Badges</h3>
           <p className="text-xs text-muted-foreground">
-            Top 10 per category every month. {isElite ? "You're tracking all six." : "Elite unlocks per-category Top-100."}
+            Win arenas in any of these six tracks to claim the monthly badge.
+            {isElite ? " Elite shows your full per-category Top-100." : ""}
           </p>
         </div>
       </div>
       <ul className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         {CATEGORY_KEYS.map((c) => (
-          <li
-            key={c}
-            data-testid={`chef-badge-${c}`}
-            className="rounded-xl border border-border bg-background p-2.5 text-xs"
-          >
-            <p className="font-semibold leading-tight">{t(`category.${c}`)}</p>
-            <p className="text-[10px] text-muted-foreground mt-0.5">
-              {isElite ? "Tracking…" : "Locked"}
-            </p>
+          <li key={c}>
+            <a
+              href={`${import.meta.env.BASE_URL}feed?category=${c}`}
+              data-testid={`chef-badge-${c}`}
+              className="block rounded-xl border border-border bg-background p-2.5 text-xs hover:border-primary/40 hover:bg-primary/5 transition-colors"
+            >
+              <p className="font-semibold leading-tight">{t(`category.${c}`)}</p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                Open arenas →
+              </p>
+            </a>
           </li>
         ))}
       </ul>

@@ -12,6 +12,7 @@ import offersRouter from "./offers";
 import feedRouter from "./feed";
 import blurbsRouter from "./blurbs";
 import vibePlansRouter from "./vibePlans";
+import eventsRouter from "./events";
 
 const router: IRouter = Router();
 
@@ -28,5 +29,6 @@ router.use(offersRouter);
 router.use(feedRouter);
 router.use(blurbsRouter);
 router.use(vibePlansRouter);
+router.use(eventsRouter);
 
 export default router;

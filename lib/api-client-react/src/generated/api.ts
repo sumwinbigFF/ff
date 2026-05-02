@@ -41,6 +41,8 @@ import type {
   ListOffersResponse,
   ListVibePlansResponse,
   Offer,
+  RecordPantryClickBody,
+  RecordPantryClickResponse,
   SourceLink,
   SourceLinkWithChallenge,
   SubmissionWithVotes,
@@ -2492,6 +2494,92 @@ export const useCompleteVibePlan = <
   TContext
 > => {
   return useMutation(getCompleteVibePlanMutationOptions(options));
+};
+
+/**
+ * @summary Record a "Get Ingredients" / Pantry tile click for conversion tracking
+ */
+export const getRecordPantryClickUrl = () => {
+  return `/api/events/pantry-click`;
+};
+
+export const recordPantryClick = async (
+  recordPantryClickBody: RecordPantryClickBody,
+  options?: RequestInit,
+): Promise<RecordPantryClickResponse> => {
+  return customFetch<RecordPantryClickResponse>(getRecordPantryClickUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(recordPantryClickBody),
+  });
+};
+
+export const getRecordPantryClickMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof recordPantryClick>>,
+    TError,
+    { data: BodyType<RecordPantryClickBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof recordPantryClick>>,
+  TError,
+  { data: BodyType<RecordPantryClickBody> },
+  TContext
+> => {
+  const mutationKey = ["recordPantryClick"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof recordPantryClick>>,
+    { data: BodyType<RecordPantryClickBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return recordPantryClick(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RecordPantryClickMutationResult = NonNullable<
+  Awaited<ReturnType<typeof recordPantryClick>>
+>;
+export type RecordPantryClickMutationBody = BodyType<RecordPantryClickBody>;
+export type RecordPantryClickMutationError = ErrorType<void>;
+
+/**
+ * @summary Record a "Get Ingredients" / Pantry tile click for conversion tracking
+ */
+export const useRecordPantryClick = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof recordPantryClick>>,
+    TError,
+    { data: BodyType<RecordPantryClickBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof recordPantryClick>>,
+  TError,
+  { data: BodyType<RecordPantryClickBody> },
+  TContext
+> => {
+  return useMutation(getRecordPantryClickMutationOptions(options));
 };
 
 /**

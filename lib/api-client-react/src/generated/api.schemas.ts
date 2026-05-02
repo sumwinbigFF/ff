@@ -721,6 +721,20 @@ export interface ListVibePlansResponse {
   fineFeudTickets: number;
 }
 
+/**
+ * PDF#6 — Pantry click conversion tracking payload.
+ */
+export interface RecordPantryClickBody {
+  challengeId: number;
+}
+
+export interface RecordPantryClickResponse {
+  ok: boolean;
+  /** Total clicks by this user on this Arena (cumulative). */
+  clickCount: number;
+  firstClickAt: string;
+}
+
 export type ListChallengesParams = {
   status?: ListChallengesStatus;
 };

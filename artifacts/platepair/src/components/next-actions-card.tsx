@@ -1,4 +1,6 @@
+import { useRef } from "react";
 import { ChefHat, Share2, ShoppingBag, Vote, Trophy } from "lucide-react";
+import { useRecordPantryClick } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 import type { Phase } from "./phase-timeline";
 
@@ -11,13 +13,14 @@ import type { Phase } from "./phase-timeline";
  *   3. Get Ingredients       (sponsor URL or Instacart fallback)
  */
 export function NextActionsCard({
-  phase, sponsorName, sponsorUrl, challengeTitle,
+  phase, sponsorName, sponsorUrl, challengeTitle, challengeId,
   onCookCompete, onShare, onScrollToVote,
 }: {
   phase: Phase;
   sponsorName: string | null;
   sponsorUrl: string | null;
   challengeTitle: string;
+  challengeId: number;
   onCookCompete: () => void;
   onShare: () => void;
   onScrollToVote: () => void;
@@ -28,6 +31,19 @@ export function NextActionsCard({
   const ingredientsSubtitle = sponsorName
     ? `1-tap shop from ${sponsorName}`
     : "Search the recipe on Instacart";
+
+  // PDF#6 — Pantry click is a conversion-to-revenue event. Fire-and-forget
+  // beacon to /api/events/pantry-click; the backend is idempotent per
+  // (user, challenge) so multiple clicks are safe. Debounced to one
+  // beacon per session per challenge so a confused double-tap doesn't
+  // inflate the funnel even before it hits the server.
+  const pantryClick = useRecordPantryClick();
+  const beaconedRef = useRef(false);
+  const fireBeacon = () => {
+    if (beaconedRef.current) return;
+    beaconedRef.current = true;
+    pantryClick.mutate({ data: { challengeId } });
+  };
 
   type PrimaryAction = {
     icon: typeof ChefHat;
@@ -100,6 +116,7 @@ export function NextActionsCard({
           subtitle={ingredientsSubtitle}
           cta={ingredientsCta}
           href={ingredientsHref}
+          onBeacon={fireBeacon}
         />
       </div>
     </div>
@@ -107,7 +124,7 @@ export function NextActionsCard({
 }
 
 function ActionTile({
-  icon: Icon, accent, title, subtitle, cta, onClick, href,
+  icon: Icon, accent, title, subtitle, cta, onClick, href, onBeacon,
 }: {
   icon: typeof ChefHat;
   accent: "primary" | "accent" | "muted";
@@ -116,6 +133,7 @@ function ActionTile({
   cta: string;
   onClick?: () => void;
   href?: string;
+  onBeacon?: () => void;
 }) {
   const accentBg =
     accent === "primary"
@@ -156,8 +174,11 @@ function ActionTile({
         href={href}
         target="_blank"
         rel="noopener noreferrer sponsored"
+        onClick={onBeacon}
+        onAuxClick={onBeacon}
         className="group block focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-xl"
         aria-label={`${title} — ${cta}`}
+        data-testid={`tile-${title.toLowerCase().replace(/\s+/g, "-")}`}
       >
         {inner}
       </a>

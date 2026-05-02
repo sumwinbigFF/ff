@@ -29,6 +29,7 @@ import {
 import { cn } from "@/lib/utils";
 import { PhaseTimeline, type Phase } from "@/components/phase-timeline";
 import { NextActionsCard } from "@/components/next-actions-card";
+import { ArenaHeader } from "@/components/arena-header";
 import { TeamView } from "@/components/team-view";
 import { SurveyCard } from "@/components/survey-card";
 import { OfferSlab } from "@/components/offer-slab";
@@ -438,6 +439,9 @@ export default function ChallengeDetail() {
 
   return (
     <div className={cn("min-h-[calc(100dvh-4rem)] bg-background", showPantryBar && "pb-24")}>
+      {/* PDF#6 — Unified Integration Hub header strip. Renders on every Arena. */}
+      <ArenaHeader />
+
       {/* OUTCOME WINNER BANNER */}
       {winner && (
         <div className="bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent border-b border-amber-500/30">
@@ -580,6 +584,7 @@ export default function ChallengeDetail() {
                 sponsorName={challenge.sponsorName}
                 sponsorUrl={challenge.sponsorUrl}
                 challengeTitle={challenge.title}
+                challengeId={challenge.id}
                 onCookCompete={handleCookCompete}
                 onShare={handleShare}
                 onScrollToVote={handleScrollToVote}

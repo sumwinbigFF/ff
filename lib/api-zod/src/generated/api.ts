@@ -1088,6 +1088,23 @@ export const CompleteVibePlanResponse = zod.object({
 });
 
 /**
+ * @summary Record a "Get Ingredients" / Pantry tile click for conversion tracking
+ */
+export const RecordPantryClickBody = zod
+  .object({
+    challengeId: zod.number(),
+  })
+  .describe("PDF#6 — Pantry click conversion tracking payload.");
+
+export const RecordPantryClickResponse = zod.object({
+  ok: zod.boolean(),
+  clickCount: zod
+    .number()
+    .describe("Total clicks by this user on this Arena (cumulative)."),
+  firstClickAt: zod.coerce.date(),
+});
+
+/**
  * @summary Has the requester already submitted a survey for this Arena?
  */
 export const GetArenaSurveyParams = zod.object({

@@ -8,3 +8,4 @@ export * from "./referrals";
 export * from "./offers";
 export * from "./expertBlurbs";
 export * from "./vibePlans";
+export * from "./pantryClicks";

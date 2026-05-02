@@ -76,6 +76,7 @@ const EN: Dict = {
   "elite.eclair.title": "Buy me an Eclair",
   "elite.eclair.body": "$10 · Full FineFeud Elite — Vibe+, 5× voting power, Top-100 leaderboards.",
   "elite.cta_soon": "Coming soon",
+  "hub.progress_label": "Next milestone",
 };
 
 const ES: Dict = {
