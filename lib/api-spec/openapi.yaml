@@ -834,7 +834,7 @@ components:
           type: string
         platform:
           type: string
-          enum: [tiktok, instagram, youtube, other]
+          enum: [tiktok, instagram, youtube, facebook, other]
         title:
           type: string
         category:

@@ -91,6 +91,7 @@ export const SourceLinkPlatform = {
   tiktok: "tiktok",
   instagram: "instagram",
   youtube: "youtube",
+  facebook: "facebook",
   other: "other",
 } as const;
 

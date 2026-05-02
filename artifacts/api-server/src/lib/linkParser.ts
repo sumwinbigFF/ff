@@ -1,4 +1,4 @@
-export type Platform = "tiktok" | "instagram" | "youtube" | "other";
+export type Platform = "tiktok" | "instagram" | "youtube" | "facebook" | "other";
 
 const HOST_TO_PLATFORM: Record<string, Platform> = {
   "tiktok.com": "tiktok",
@@ -10,6 +10,14 @@ const HOST_TO_PLATFORM: Record<string, Platform> = {
   "www.youtube.com": "youtube",
   "m.youtube.com": "youtube",
   "youtu.be": "youtube",
+  // Facebook covers Reels (`/reel/...`), Watch (`/watch/...`), and the
+  // generic share redirector (`/share/r/<token>`) that Reels uses on mobile.
+  // fb.watch is the short share domain that opens a Reel/Watch video.
+  "facebook.com": "facebook",
+  "www.facebook.com": "facebook",
+  "m.facebook.com": "facebook",
+  "web.facebook.com": "facebook",
+  "fb.watch": "facebook",
 };
 
 export function detectPlatform(url: string): Platform | null {

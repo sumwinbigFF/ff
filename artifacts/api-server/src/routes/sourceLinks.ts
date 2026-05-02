@@ -85,7 +85,7 @@ router.post("/source-links", async (req, res): Promise<void> => {
   const url = parsed.data.url.trim();
   const platform = detectPlatform(url);
   if (!platform) {
-    res.status(400).json({ error: "Only TikTok, Instagram, or YouTube links are supported." });
+    res.status(400).json({ error: "Only TikTok, Instagram, YouTube, or Facebook links are supported." });
     return;
   }
 

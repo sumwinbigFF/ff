@@ -111,7 +111,7 @@ export const GetUserLeaderboardResponse = zod.array(
 export const ListSourceLinksResponseItem = zod.object({
   id: zod.number(),
   url: zod.string(),
-  platform: zod.enum(["tiktok", "instagram", "youtube", "other"]),
+  platform: zod.enum(["tiktok", "instagram", "youtube", "facebook", "other"]),
   title: zod.string(),
   category: zod.string(),
   thumbnailUrl: zod.string().nullable(),
@@ -151,7 +151,7 @@ export const GetSourceLinkParams = zod.object({
 export const GetSourceLinkResponse = zod.object({
   id: zod.number(),
   url: zod.string(),
-  platform: zod.enum(["tiktok", "instagram", "youtube", "other"]),
+  platform: zod.enum(["tiktok", "instagram", "youtube", "facebook", "other"]),
   title: zod.string(),
   category: zod.string(),
   thumbnailUrl: zod.string().nullable(),
@@ -256,7 +256,7 @@ export const ListChallengesResponseItem = zod.object({
   sourceLink: zod.object({
     id: zod.number(),
     url: zod.string(),
-    platform: zod.enum(["tiktok", "instagram", "youtube", "other"]),
+    platform: zod.enum(["tiktok", "instagram", "youtube", "facebook", "other"]),
     title: zod.string(),
     category: zod.string(),
     thumbnailUrl: zod.string().nullable(),
@@ -360,7 +360,7 @@ export const ListActiveChallengesResponseItem = zod.object({
   sourceLink: zod.object({
     id: zod.number(),
     url: zod.string(),
-    platform: zod.enum(["tiktok", "instagram", "youtube", "other"]),
+    platform: zod.enum(["tiktok", "instagram", "youtube", "facebook", "other"]),
     title: zod.string(),
     category: zod.string(),
     thumbnailUrl: zod.string().nullable(),
@@ -486,7 +486,7 @@ export const GetChallengeResponse = zod.object({
   sourceLink: zod.object({
     id: zod.number(),
     url: zod.string(),
-    platform: zod.enum(["tiktok", "instagram", "youtube", "other"]),
+    platform: zod.enum(["tiktok", "instagram", "youtube", "facebook", "other"]),
     title: zod.string(),
     category: zod.string(),
     thumbnailUrl: zod.string().nullable(),

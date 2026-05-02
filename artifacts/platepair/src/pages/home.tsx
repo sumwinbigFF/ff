@@ -22,7 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Send, Plus, ChefHat, Link as LinkIcon, Music2, Instagram, Youtube, Globe,
+  Send, Plus, ChefHat, Link as LinkIcon, Music2, Instagram, Youtube, Facebook, Globe,
   ArrowRight, Users, ClipboardPaste, UtensilsCrossed, Vote, Trophy, Sparkles, Heart, Lock,
 } from "lucide-react";
 import type { Phase } from "@/components/phase-timeline";
@@ -76,6 +76,7 @@ function platformIcon(platform: string) {
     case "tiktok": return <Music2 className="w-3.5 h-3.5" />;
     case "instagram": return <Instagram className="w-3.5 h-3.5" />;
     case "youtube": return <Youtube className="w-3.5 h-3.5" />;
+    case "facebook": return <Facebook className="w-3.5 h-3.5" />;
     default: return <Globe className="w-3.5 h-3.5" />;
   }
 }
@@ -154,7 +155,7 @@ function ArenaCard({ c }: { c: ChallengeWithStats }) {
 }
 
 const LIFECYCLE = [
-  { icon: ClipboardPaste, label: "Paste a link", sub: "TikTok · IG · YouTube" },
+  { icon: ClipboardPaste, label: "Paste a link", sub: "TikTok · IG · YouTube · FB" },
   { icon: UtensilsCrossed, label: "Cook the hack", sub: "60-hour Prep phase" },
   { icon: Vote, label: "Community votes", sub: "60-hour Voting phase" },
   { icon: Trophy, label: "Winner crowned", sub: "24-hour Outcome phase" },
@@ -311,7 +312,7 @@ export default function Home() {
                 Turn any food hack into a <span className="italic text-primary">week-long</span> cook-off.
               </h1>
               <p className="text-lg text-muted-foreground mb-8">
-                Paste a TikTok, Instagram, or YouTube food video. We&rsquo;ll spin up an arena, your friends cook,
+                Paste a TikTok, Instagram, YouTube, or Facebook food video. We&rsquo;ll spin up an arena, your friends cook,
                 and the community picks the best plate.
               </p>
 
