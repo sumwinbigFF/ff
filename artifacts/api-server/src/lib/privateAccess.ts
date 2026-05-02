@@ -2,11 +2,16 @@ import type { Request, Response } from "express";
 import { db, challengesTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
+export type Role = "founder" | "partner" | "judge";
+
 export type AccessibleChallenge = {
   id: number;
   visibility: string;
   inviteToken: string | null;
-  creatorUserId: string | null;
+  founderId: string | null;
+  partnerId: string | null;
+  judgeId: string | null;
+  triRoleCompleteAt: Date | null;
 };
 
 const COOKIE_MAX_AGE = 1000 * 60 * 60 * 24 * 365;
@@ -25,27 +30,56 @@ export function setInviteCookie(res: Response, challengeId: number, token: strin
   });
 }
 
+/** Returns the requester's Tri-Role slot on this challenge (or null). */
+export function getMyRole(c: Pick<AccessibleChallenge, "founderId" | "partnerId" | "judgeId">, userId: string | undefined): Role | null {
+  if (!userId) return null;
+  if (c.founderId && c.founderId === userId) return "founder";
+  if (c.partnerId && c.partnerId === userId) return "partner";
+  if (c.judgeId && c.judgeId === userId) return "judge";
+  return null;
+}
+
 /**
  * Returns true if the current request can access the challenge.
- * Public feuds: always true. Private: creator OR holds matching invite cookie.
- * Optionally consumes a `?inviteToken=` query param: if it matches, sets the
- * invite cookie as a side effect so subsequent requests pass without it.
+ *
+ * Holders of any Tri-Role slot (founder/partner/judge) are always allowed,
+ * even on private feuds — that's the whole point of being on the team.
+ *
+ * Public feuds are otherwise open. Private feuds additionally require either
+ * a matching `ff_invite_<id>` cookie OR a `?inviteToken=` query param (which
+ * sets the cookie as a side effect so subsequent requests pass without it).
  */
 export function canAccessChallenge(
   req: Request,
   res: Response,
   c: AccessibleChallenge,
 ): boolean {
-  if (c.visibility !== "private") return true;
-  if (c.creatorUserId && c.creatorUserId === req.userId) return true;
-  const name = inviteCookieName(c.id);
-  const cookieToken = req.cookies?.[name];
-  if (c.inviteToken && cookieToken === c.inviteToken) return true;
-  const q = (req.query as Record<string, unknown> | undefined)?.inviteToken;
-  if (typeof q === "string" && c.inviteToken && q === c.inviteToken) {
-    setInviteCookie(res, c.id, q);
-    return true;
+  // Tri-Role members always pass — even on private feuds and even before
+  // the Tri-Role completes (founders need to see their own pending arena).
+  if (getMyRole(c, req.userId)) return true;
+  // A holder of a valid invite-cookie / ?inviteToken= can also pre-claim
+  // access (e.g. someone who clicked the share link without a role tag).
+  // Check this BEFORE the pending gate so cookie holders can still see the
+  // Team View and pick a role.
+  let hasInvite = false;
+  if (c.inviteToken) {
+    const cookieToken = req.cookies?.[inviteCookieName(c.id)];
+    if (cookieToken === c.inviteToken) {
+      hasInvite = true;
+    } else {
+      const q = (req.query as Record<string, unknown> | undefined)?.inviteToken;
+      if (typeof q === "string" && q === c.inviteToken) {
+        setInviteCookie(res, c.id, q);
+        hasInvite = true;
+      }
+    }
   }
+  if (hasInvite) return true;
+  // Pending arenas are participant-only. Hide them from drive-by GET /:id
+  // even when visibility='public' so non-participants can't discover them
+  // via direct ID enumeration before the Tri-Role activates.
+  if (!c.triRoleCompleteAt) return false;
+  if (c.visibility !== "private") return true;
   return false;
 }
 
@@ -57,7 +91,10 @@ export async function loadAccessibleChallenge(
       id: challengesTable.id,
       visibility: challengesTable.visibility,
       inviteToken: challengesTable.inviteToken,
-      creatorUserId: challengesTable.creatorUserId,
+      founderId: challengesTable.founderId,
+      partnerId: challengesTable.partnerId,
+      judgeId: challengesTable.judgeId,
+      triRoleCompleteAt: challengesTable.triRoleCompleteAt,
     })
     .from(challengesTable)
     .where(eq(challengesTable.id, challengeId))

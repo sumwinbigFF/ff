@@ -6,14 +6,93 @@ import {
   votesTable,
   usersTable,
 } from "@workspace/db";
-import { eq, sql, desc, and, gte } from "drizzle-orm";
+import { eq, sql, desc, and, inArray } from "drizzle-orm";
 import { lifecycleDates, computePhase } from "./lifecycle";
 
 export async function refreshChallengeStatuses(): Promise<void> {
+  // Only auto-close arenas whose Tri-Role lifecycle has actually started.
+  // Pending arenas (tri_role_complete_at IS NULL) carry placeholder
+  // start/end timestamps that must NOT trigger auto-close — otherwise an
+  // arena that takes >144h to recruit would be permanently bricked.
   await db
     .update(challengesTable)
     .set({ status: "closed" })
-    .where(and(eq(challengesTable.status, "active"), sql`${challengesTable.endAt} <= NOW()`));
+    .where(
+      and(
+        eq(challengesTable.status, "active"),
+        sql`${challengesTable.triRoleCompleteAt} IS NOT NULL`,
+        sql`${challengesTable.endAt} <= NOW()`,
+      ),
+    );
+}
+
+export type TriRolePayload = {
+  founderId: string | null;
+  founderName: string | null;
+  partnerId: string | null;
+  partnerName: string | null;
+  judgeId: string | null;
+  judgeName: string | null;
+  triRoleCompleteAt: Date | null;
+  arenaActivationTimeSec: number | null;
+  myRole: "founder" | "partner" | "judge" | null;
+  isFounder: boolean;
+  isPartner: boolean;
+  isJudge: boolean;
+};
+
+/**
+ * Build the TriRole payload exposed on Challenge responses. Display names are
+ * looked up from `nameById` (caller passes a pre-fetched map so we don't issue
+ * one query per challenge). `myRole` is server-computed — clients must never
+ * compare user IDs themselves (the `me` and `challenge` queries can race).
+ */
+export function buildTriRole(
+  c: {
+    founderId: string | null;
+    partnerId: string | null;
+    judgeId: string | null;
+    triRoleCompleteAt: Date | null;
+    createdAt: Date;
+  },
+  requesterUserId: string | undefined,
+  nameById: Map<string, string>,
+): TriRolePayload {
+  const isFounder = !!requesterUserId && c.founderId === requesterUserId;
+  const isPartner = !!requesterUserId && c.partnerId === requesterUserId;
+  const isJudge = !!requesterUserId && c.judgeId === requesterUserId;
+  const myRole = isFounder ? "founder" : isPartner ? "partner" : isJudge ? "judge" : null;
+  const arenaActivationTimeSec = c.triRoleCompleteAt
+    ? Math.max(0, Math.floor((c.triRoleCompleteAt.getTime() - c.createdAt.getTime()) / 1000))
+    : null;
+  return {
+    founderId: c.founderId,
+    founderName: c.founderId ? nameById.get(c.founderId) ?? null : null,
+    partnerId: c.partnerId,
+    partnerName: c.partnerId ? nameById.get(c.partnerId) ?? null : null,
+    judgeId: c.judgeId,
+    judgeName: c.judgeId ? nameById.get(c.judgeId) ?? null : null,
+    triRoleCompleteAt: c.triRoleCompleteAt,
+    arenaActivationTimeSec,
+    myRole,
+    isFounder,
+    isPartner,
+    isJudge,
+  };
+}
+
+/** Look up display names for a set of user ids in one query. */
+export async function fetchDisplayNames(ids: Iterable<string | null | undefined>): Promise<Map<string, string>> {
+  const set = new Set<string>();
+  for (const id of ids) if (id) set.add(id);
+  const map = new Map<string, string>();
+  if (set.size === 0) return map;
+  const rows = await db
+    .select({ id: usersTable.id, displayName: usersTable.displayName })
+    .from(usersTable)
+    .where(inArray(usersTable.id, [...set]));
+  for (const r of rows) map.set(r.id, r.displayName);
+  return map;
 }
 
 export async function getChallengesWithStats(
@@ -54,13 +133,26 @@ export async function getChallengesWithStats(
     .leftJoin(voteCounts, eq(voteCounts.challengeId, challengesTable.id))
     .$dynamic();
 
-  // Visibility gate: public challenges are always shown; private ones are only
-  // shown to their creator (the user who pasted the link). Unknown requesters
-  // see only public feuds — invite-only feuds are reachable solely by direct
-  // link with the invite token.
+  // Combined visibility + Tri-Role gate for list endpoints:
+  //   1. Visibility — public feuds always; private only to participants.
+  //   2. Pending — feuds without a complete Tri-Role are hidden from
+  //      non-participants so the public feed only shows activated Arenas.
+  // Direct GET /challenges/:id (single-fetch) bypasses these via canAccessChallenge.
   const visibilityClause = requesterUserId
-    ? sql`(${challengesTable.visibility} = 'public' OR (${challengesTable.visibility} = 'private' AND ${challengesTable.creatorUserId} = ${requesterUserId}))`
-    : sql`${challengesTable.visibility} = 'public'`;
+    ? sql`(
+        ${challengesTable.visibility} = 'public'
+        OR (${challengesTable.visibility} = 'private' AND (
+          ${challengesTable.founderId} = ${requesterUserId}
+          OR ${challengesTable.partnerId} = ${requesterUserId}
+          OR ${challengesTable.judgeId} = ${requesterUserId}
+        ))
+      ) AND (
+        ${challengesTable.triRoleCompleteAt} IS NOT NULL
+        OR ${challengesTable.founderId} = ${requesterUserId}
+        OR ${challengesTable.partnerId} = ${requesterUserId}
+        OR ${challengesTable.judgeId} = ${requesterUserId}
+      )`
+    : sql`${challengesTable.visibility} = 'public' AND ${challengesTable.triRoleCompleteAt} IS NOT NULL`;
 
   if (filter) {
     query = query.where(and(eq(challengesTable.status, filter), visibilityClause));
@@ -71,9 +163,6 @@ export async function getChallengesWithStats(
   const rows = await query.orderBy(desc(challengesTable.createdAt));
 
   // Cover image = the most-voted (then most-recent) submission's mediaUrl per challenge.
-  // Computed as a single batched query (one row per challenge id) using ROW_NUMBER
-  // because correlated subqueries shadow the outer `submissions` alias and silently
-  // fall back to the same row for every challenge.
   const coverByChallenge = new Map<number, string>();
   if (rows.length > 0) {
     const ids = rows.map((r) => r.challenge.id);
@@ -99,9 +188,19 @@ export async function getChallengesWithStats(
     }
   }
 
+  const nameById = await fetchDisplayNames(
+    rows.flatMap((r) => [r.challenge.founderId, r.challenge.partnerId, r.challenge.judgeId]),
+  );
+
   return rows.map((r) => {
     const { prepEndAt, voteEndAt } = lifecycleDates(r.challenge.startAt, r.challenge.endAt);
-    const phase = computePhase(r.challenge.startAt, r.challenge.endAt, r.challenge.status);
+    const phase = computePhase(
+      r.challenge.startAt,
+      r.challenge.endAt,
+      r.challenge.status,
+      r.challenge.triRoleCompleteAt,
+    );
+    const triRole = buildTriRole(r.challenge, requesterUserId, nameById);
     return {
       id: r.challenge.id,
       sourceLinkId: r.challenge.sourceLinkId,
@@ -114,9 +213,10 @@ export async function getChallengesWithStats(
       phase,
       status: r.challenge.status,
       visibility: r.challenge.visibility,
-      inviteToken: r.challenge.inviteToken,
-      creatorUserId: r.challenge.creatorUserId,
-      isCreator: !!requesterUserId && r.challenge.creatorUserId === requesterUserId,
+      // Only the founder receives the invite token in the response — that's
+      // who builds the role-tagged share URLs in the Team View.
+      inviteToken: triRole.isFounder ? r.challenge.inviteToken : null,
+      triRole,
       sponsorName: r.challenge.sponsorName,
       sponsorUrl: r.challenge.sponsorUrl,
       maxSubmissionsPerUser: r.challenge.maxSubmissionsPerUser,

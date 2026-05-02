@@ -1,8 +1,10 @@
 import { Router, type IRouter } from "express";
-import { db, challengesTable } from "@workspace/db";
+import { sql } from "drizzle-orm";
+import { db, challengesTable, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { AcceptInviteResponse } from "@workspace/api-zod";
-import { setInviteCookie } from "../lib/privateAccess";
+import { AcceptInviteBody, AcceptInviteResponse } from "@workspace/api-zod";
+import { setInviteCookie, getMyRole } from "../lib/privateAccess";
+import { TOTAL_MS } from "../lib/lifecycle";
 
 const router: IRouter = Router();
 
@@ -12,17 +14,116 @@ router.post("/invites/:token/accept", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Invalid invite token" });
     return;
   }
-  const [row] = await db
-    .select({ id: challengesTable.id })
-    .from(challengesTable)
-    .where(eq(challengesTable.inviteToken, token))
-    .limit(1);
-  if (!row) {
+  const parsedBody = AcceptInviteBody.safeParse(req.body ?? {});
+  if (!parsedBody.success) {
+    res.status(400).json({ error: parsedBody.error.message });
+    return;
+  }
+  const requestedRole = parsedBody.data.role ?? null;
+
+  // Single transaction: lock the challenge row, optionally claim the slot,
+  // and (if Tri-Role just completed) restart the lifecycle clock + mark the
+  // founder as Pro Architect. The row lock prevents two concurrent partner
+  // claims from both succeeding.
+  const result = await db.transaction(async (tx) => {
+    const lockRows = await tx.execute<{
+      id: number;
+      founder_id: string | null;
+      partner_id: string | null;
+      judge_id: string | null;
+      tri_role_complete_at: Date | null;
+    }>(sql`
+      SELECT id, founder_id, partner_id, judge_id, tri_role_complete_at
+      FROM challenges
+      WHERE invite_token = ${token}
+      FOR UPDATE
+    `);
+    const challenge = (lockRows as unknown as {
+      rows: {
+        id: number;
+        founder_id: string | null;
+        partner_id: string | null;
+        judge_id: string | null;
+        tri_role_complete_at: Date | null;
+      }[];
+    }).rows[0];
+    if (!challenge) return { kind: "notFound" as const };
+
+    const current = {
+      founderId: challenge.founder_id,
+      partnerId: challenge.partner_id,
+      judgeId: challenge.judge_id,
+    };
+    let role = getMyRole(current, req.userId);
+    let slotFilled = false;
+    let triRoleNowComplete = false;
+
+    // Only attempt to claim a slot if the requester explicitly asked for one
+    // AND isn't already on this team (a founder can't double-book as judge).
+    if (requestedRole && !role) {
+      if (requestedRole === "partner" && !challenge.partner_id) {
+        await tx.update(challengesTable)
+          .set({ partnerId: req.userId })
+          .where(eq(challengesTable.id, challenge.id));
+        current.partnerId = req.userId;
+        role = "partner";
+        slotFilled = true;
+      } else if (requestedRole === "judge" && !challenge.judge_id) {
+        await tx.update(challengesTable)
+          .set({ judgeId: req.userId })
+          .where(eq(challengesTable.id, challenge.id));
+        current.judgeId = req.userId;
+        role = "judge";
+        slotFilled = true;
+      }
+      // If the slot was already filled by someone else, fall through silently
+      // — the user still gets the invite cookie + read access, just no role.
+    }
+
+    // Did this call complete the Tri-Role? If so, start the 144h lifecycle
+    // clock and promote the founder to Pro Architect.
+    if (
+      slotFilled &&
+      !challenge.tri_role_complete_at &&
+      current.partnerId &&
+      current.judgeId
+    ) {
+      const now = new Date();
+      await tx.update(challengesTable)
+        .set({
+          triRoleCompleteAt: now,
+          startAt: now,
+          endAt: new Date(now.getTime() + TOTAL_MS),
+          // If recruitment took >144h, refreshChallengeStatuses() may have
+          // already flipped status='closed' on the placeholder window
+          // (now defended against, but be defensive against pre-fix rows).
+          // Re-activate so the fresh lifecycle window is honored.
+          status: "active",
+        })
+        .where(eq(challengesTable.id, challenge.id));
+      if (current.founderId) {
+        await tx.update(usersTable)
+          .set({ proArchitect: true })
+          .where(eq(usersTable.id, current.founderId));
+      }
+      triRoleNowComplete = true;
+    }
+
+    return { kind: "ok" as const, challengeId: challenge.id, role, slotFilled, triRoleNowComplete };
+  });
+
+  if (result.kind === "notFound") {
     res.status(404).json({ error: "Invite not found or expired" });
     return;
   }
-  setInviteCookie(res, row.id, token);
-  res.json(AcceptInviteResponse.parse({ challengeId: row.id }));
+
+  setInviteCookie(res, result.challengeId, token);
+  res.json(AcceptInviteResponse.parse({
+    challengeId: result.challengeId,
+    role: result.role,
+    slotFilled: result.slotFilled,
+    triRoleNowComplete: result.triRoleNowComplete,
+  }));
 });
 
 export default router;

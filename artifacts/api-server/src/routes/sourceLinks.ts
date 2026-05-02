@@ -16,13 +16,16 @@ import {
 } from "../lib/linkParser";
 import { TOTAL_MS, lifecycleDates, computePhase } from "../lib/lifecycle";
 import { setInviteCookie, canAccessChallenge } from "../lib/privateAccess";
+import { buildTriRole, fetchDisplayNames } from "../lib/challengeQueries";
 
 const router: IRouter = Router();
 
 router.get("/source-links", async (req, res): Promise<void> => {
-  // Only expose source links that have at least one accessible challenge —
-  // i.e. a public challenge OR a private challenge owned by the requester.
-  // Without this filter, the URL/title of every private feud would leak.
+  // Only expose source links that have at least one challenge accessible to
+  // the requester — same gate the challenge list uses (visibility +
+  // Tri-Role pending). Without it, the title/URL of every private or
+  // unactivated feud would leak.
+  const requesterUserId = req.userId ?? null;
   const rows = await db
     .select()
     .from(sourceLinksTable)
@@ -32,7 +35,15 @@ router.get("/source-links", async (req, res): Promise<void> => {
         WHERE ${challengesTable.sourceLinkId} = ${sourceLinksTable.id}
           AND (
             ${challengesTable.visibility} = 'public'
-            OR ${challengesTable.creatorUserId} = ${req.userId ?? null}
+            OR ${challengesTable.founderId} = ${requesterUserId}
+            OR ${challengesTable.partnerId} = ${requesterUserId}
+            OR ${challengesTable.judgeId} = ${requesterUserId}
+          )
+          AND (
+            ${challengesTable.triRoleCompleteAt} IS NOT NULL
+            OR ${challengesTable.founderId} = ${requesterUserId}
+            OR ${challengesTable.partnerId} = ${requesterUserId}
+            OR ${challengesTable.judgeId} = ${requesterUserId}
           )
       )`,
     )
@@ -68,12 +79,17 @@ router.post("/source-links", async (req, res): Promise<void> => {
     })
     .returning();
 
+  // Placeholder lifecycle window — the clock doesn't actually start until
+  // the Tri-Role completes (computePhase returns 'pending' until then). The
+  // accept-invite handler resets these timestamps the moment the third role
+  // joins so the standard prep/voting/outcome math kicks in.
   const startAt = new Date();
   const endAt = new Date(startAt.getTime() + TOTAL_MS);
 
   const visibility = parsed.data.visibility === "private" ? "private" : "public";
-  const inviteToken =
-    visibility === "private" ? randomBytes(12).toString("base64url") : null;
+  // Every Arena gets an invite token — Founders use it to build role-tagged
+  // recruitment URLs (/invite/<token>?role=partner) regardless of visibility.
+  const inviteToken = randomBytes(12).toString("base64url");
 
   const [challenge] = await db
     .insert(challengesTable)
@@ -86,18 +102,27 @@ router.post("/source-links", async (req, res): Promise<void> => {
       status: "active",
       visibility,
       inviteToken,
-      creatorUserId: req.userId,
+      founderId: req.userId,
+      // partnerId/judgeId stay NULL until invitees claim slots.
+      triRoleCompleteAt: null,
     })
     .returning();
 
-  // Pre-seed the creator's invite cookie so they can navigate to their own
+  // Pre-seed the founder's invite cookie so they can navigate to their own
   // private feud without re-accepting the invite.
-  if (visibility === "private" && inviteToken) {
+  if (visibility === "private") {
     setInviteCookie(res, challenge.id, inviteToken);
   }
 
   const { prepEndAt, voteEndAt } = lifecycleDates(challenge.startAt, challenge.endAt);
-  const phase = computePhase(challenge.startAt, challenge.endAt, challenge.status);
+  const phase = computePhase(
+    challenge.startAt,
+    challenge.endAt,
+    challenge.status,
+    challenge.triRoleCompleteAt,
+  );
+  const nameById = await fetchDisplayNames([challenge.founderId, challenge.partnerId, challenge.judgeId]);
+  const triRole = buildTriRole(challenge, req.userId, nameById);
 
   res.status(201).json({
     sourceLink: {
@@ -121,9 +146,8 @@ router.post("/source-links", async (req, res): Promise<void> => {
       phase,
       status: challenge.status,
       visibility: challenge.visibility,
-      inviteToken: challenge.inviteToken,
-      creatorUserId: challenge.creatorUserId,
-      isCreator: !!req.userId && req.userId === challenge.creatorUserId,
+      inviteToken: triRole.isFounder ? challenge.inviteToken : null,
+      triRole,
       sponsorName: challenge.sponsorName,
       sponsorUrl: challenge.sponsorUrl,
       maxSubmissionsPerUser: challenge.maxSubmissionsPerUser,
@@ -157,19 +181,33 @@ router.get("/source-links/:id", async (req, res): Promise<void> => {
   }
   // Fetch every challenge that owns this source link, then ensure the requester
   // can access at least one of them. If the source link only powers private
-  // feuds the requester is not part of, we 404 (don't leak existence).
+  // or pending feuds the requester is not part of, we 404 (don't leak existence).
   const linkedChallenges = await db
     .select({
       id: challengesTable.id,
       visibility: challengesTable.visibility,
       inviteToken: challengesTable.inviteToken,
-      creatorUserId: challengesTable.creatorUserId,
+      founderId: challengesTable.founderId,
+      partnerId: challengesTable.partnerId,
+      judgeId: challengesTable.judgeId,
+      triRoleCompleteAt: challengesTable.triRoleCompleteAt,
     })
     .from(challengesTable)
     .where(eq(challengesTable.sourceLinkId, row.id));
   const accessible = linkedChallenges.length === 0
     ? true // orphan source link — no challenge means nothing to gate
-    : linkedChallenges.some((c) => canAccessChallenge(req, res, c));
+    : linkedChallenges.some((c) => {
+        // Pending (non-activated) feuds are only visible to their participants;
+        // canAccessChallenge already encodes the participant + visibility check.
+        if (!canAccessChallenge(req, res, c)) return false;
+        if (c.triRoleCompleteAt != null) return true;
+        // Activated check failed → only participants can see source links of
+        // pending feuds.
+        return (
+          !!req.userId &&
+          (c.founderId === req.userId || c.partnerId === req.userId || c.judgeId === req.userId)
+        );
+      });
   if (!accessible) {
     res.status(404).json({ error: "Source link not found" });
     return;

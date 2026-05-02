@@ -25,6 +25,7 @@ router.get("/users/me", async (req, res): Promise<void> => {
       submissionCount: user.submissionCount,
       winCount: user.winCount,
       streakDays: user.streakDays,
+      proArchitect: user.proArchitect,
       badges: badges.map((b) => ({
         id: b.badgeId,
         name: b.badgeName,

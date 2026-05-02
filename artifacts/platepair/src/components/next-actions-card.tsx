@@ -38,7 +38,15 @@ export function NextActionsCard({
   };
 
   const primary: PrimaryAction =
-    phase === "prep"
+    phase === "pending"
+      ? {
+          icon: Share2,
+          title: "Recruit your Tri-Role",
+          subtitle: "Fill Partner & Judge to start the clock",
+          cta: "Share invite",
+          onClick: onShare,
+        }
+    : phase === "prep"
       ? {
           icon: ChefHat,
           title: "Cook & Compete",

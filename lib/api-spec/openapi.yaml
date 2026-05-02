@@ -203,13 +203,19 @@ paths:
     post:
       operationId: acceptInvite
       tags: [invites]
-      summary: Accept an invite to a private feud (sets invite cookie)
+      summary: Accept an invite to a feud (sets invite cookie, optionally claims a Tri-Role slot)
       parameters:
         - name: token
           in: path
           required: true
           schema:
             type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptInviteBody"
       responses:
         "200":
           description: Invite accepted
@@ -339,6 +345,9 @@ components:
             $ref: "#/components/schemas/Badge"
         streakDays:
           type: integer
+        proArchitect:
+          type: boolean
+          description: True once the user has founded an Arena that completed Tri-Role activation.
         createdAt:
           type: string
           format: date-time
@@ -350,6 +359,7 @@ components:
         - winCount
         - badges
         - streakDays
+        - proArchitect
         - createdAt
 
     Badge:
@@ -453,13 +463,81 @@ components:
         - sourceLink
         - challenge
 
+    AcceptInviteBody:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [partner, judge]
+          description: Tri-Role slot to claim. Omit to just unlock invite-cookie access without taking a role.
+
     AcceptInviteResponse:
       type: object
       properties:
         challengeId:
           type: integer
+        role:
+          type: ["string", "null"]
+          enum: [founder, partner, judge, null]
+          description: The role this user holds on the feud after this call (founder if they were already the founder).
+        slotFilled:
+          type: boolean
+          description: True if this call filled a previously-empty partner/judge slot.
+        triRoleNowComplete:
+          type: boolean
+          description: True if filling this slot completed the Tri-Role and started the lifecycle clock.
       required:
         - challengeId
+        - role
+        - slotFilled
+        - triRoleNowComplete
+
+    TriRole:
+      type: object
+      description: Tri-Role node for an Arena. A feud activates only once founder, partner, and judge are all populated.
+      properties:
+        founderId:
+          type: ["string", "null"]
+        founderName:
+          type: ["string", "null"]
+        partnerId:
+          type: ["string", "null"]
+        partnerName:
+          type: ["string", "null"]
+        judgeId:
+          type: ["string", "null"]
+        judgeName:
+          type: ["string", "null"]
+        triRoleCompleteAt:
+          type: ["string", "null"]
+          format: date-time
+          description: Timestamp the third role joined and the lifecycle clock started. Null while the Arena is still recruiting.
+        arenaActivationTimeSec:
+          type: ["integer", "null"]
+          description: Seconds between Arena creation and Tri-Role completion. Used by the conversion tracker.
+        myRole:
+          type: ["string", "null"]
+          enum: [founder, partner, judge, null]
+          description: Server-computed role of the requesting session on this Arena.
+        isFounder:
+          type: boolean
+        isPartner:
+          type: boolean
+        isJudge:
+          type: boolean
+      required:
+        - founderId
+        - founderName
+        - partnerId
+        - partnerName
+        - judgeId
+        - judgeName
+        - triRoleCompleteAt
+        - arenaActivationTimeSec
+        - myRole
+        - isFounder
+        - isPartner
+        - isJudge
 
     ChallengeWithStats:
       type: object
@@ -486,7 +564,7 @@ components:
           format: date-time
         phase:
           type: string
-          enum: [prep, voting, outcome, closed]
+          enum: [pending, prep, voting, outcome, closed]
         status:
           type: string
           enum: [active, closed]
@@ -495,11 +573,9 @@ components:
           enum: [public, private]
         inviteToken:
           type: ["string", "null"]
-        creatorUserId:
-          type: ["string", "null"]
-        isCreator:
-          type: boolean
-          description: True when the requesting session is the creator of this challenge.
+          description: Only exposed to the founder. Used to build role-tagged invite URLs.
+        triRole:
+          $ref: "#/components/schemas/TriRole"
         sponsorName:
           type: ["string", "null"]
         sponsorUrl:
@@ -530,8 +606,7 @@ components:
         - status
         - visibility
         - inviteToken
-        - creatorUserId
-        - isCreator
+        - triRole
         - sponsorName
         - sponsorUrl
         - maxSubmissionsPerUser
@@ -566,7 +641,7 @@ components:
           format: date-time
         phase:
           type: string
-          enum: [prep, voting, outcome, closed]
+          enum: [pending, prep, voting, outcome, closed]
         status:
           type: string
           enum: [active, closed]
@@ -575,11 +650,9 @@ components:
           enum: [public, private]
         inviteToken:
           type: ["string", "null"]
-        creatorUserId:
-          type: ["string", "null"]
-        isCreator:
-          type: boolean
-          description: True when the requesting session is the creator of this challenge. Server-computed so clients never compare user IDs themselves.
+          description: Only exposed to the founder. Used to build role-tagged invite URLs.
+        triRole:
+          $ref: "#/components/schemas/TriRole"
         sponsorName:
           type: ["string", "null"]
         sponsorUrl:
@@ -618,8 +691,7 @@ components:
         - status
         - visibility
         - inviteToken
-        - creatorUserId
-        - isCreator
+        - triRole
         - sponsorName
         - sponsorUrl
         - maxSubmissionsPerUser

@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from "react";
-import { useRoute, useLocation, Link } from "wouter";
+import { useRoute, useLocation, useSearch, Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useAcceptInvite,
   getGetChallengeQueryKey,
   getListActiveChallengesQueryKey,
   getListChallengesQueryKey,
+  getGetMeQueryKey,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 import { Lock, ChefHat } from "lucide-react";
 
 /**
  * Accept an invite link: POST /invites/:token/accept (which sets the
- * `ff_invite_<id>` cookie), then forward to the challenge page.
+ * `ff_invite_<id>` cookie and optionally claims a Tri-Role slot), then
+ * forward to the challenge page.
  *
  * We guard the mutation with a `firedRef` so React StrictMode's double-mount
  * does not POST twice (idempotent server-side, but extra noise otherwise).
@@ -20,19 +23,44 @@ import { Lock, ChefHat } from "lucide-react";
 export default function InviteAccept() {
   const [, params] = useRoute("/invite/:token");
   const [, setLocation] = useLocation();
+  const search = useSearch();
+  const { toast } = useToast();
   const queryClient = useQueryClient();
   const token = params?.token ?? "";
+  const requestedRole = (() => {
+    const r = new URLSearchParams(search).get("role");
+    return r === "partner" || r === "judge" ? r : undefined;
+  })();
   const firedRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const accept = useAcceptInvite({
     mutation: {
       onSuccess: (resp) => {
-        // Invalidate any cached challenge / list queries so the now-accessible
-        // private feud refetches with full data.
+        // Refresh anything that depends on the now-accessible feud + the
+        // user's own role flags (proArchitect for founders only flips when
+        // someone ELSE accepts, but invalidating is cheap).
         queryClient.invalidateQueries({ queryKey: getGetChallengeQueryKey(resp.challengeId) });
         queryClient.invalidateQueries({ queryKey: getListActiveChallengesQueryKey() });
         queryClient.invalidateQueries({ queryKey: getListChallengesQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+
+        if (resp.slotFilled && resp.role) {
+          toast({
+            title: resp.triRoleNowComplete
+              ? `You're the ${resp.role} — Arena is now LIVE`
+              : `You're in as ${resp.role}`,
+            description: resp.triRoleNowComplete
+              ? "Tri-Role complete. The 144-hour clock just started."
+              : "Recruitment continues — one more slot to fill.",
+          });
+        } else if (requestedRole && !resp.role) {
+          toast({
+            title: "That slot was already taken",
+            description: "You can still cook and vote — but the role is filled.",
+          });
+        }
+
         setLocation(`/challenges/${resp.challengeId}`);
       },
       onError: () => {
@@ -44,7 +72,7 @@ export default function InviteAccept() {
   useEffect(() => {
     if (!token || firedRef.current) return;
     firedRef.current = true;
-    accept.mutate({ token });
+    accept.mutate({ token, data: { role: requestedRole } });
     // Intentionally only run when token changes; the mutation closure is stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
@@ -76,7 +104,9 @@ export default function InviteAccept() {
       <div className="w-12 h-12 mx-auto rounded-full bg-primary/10 flex items-center justify-center mb-4">
         <Lock className="w-5 h-5 text-primary animate-pulse" />
       </div>
-      <h2 className="font-display font-semibold text-2xl mb-2">Joining the feud…</h2>
+      <h2 className="font-display font-semibold text-2xl mb-2">
+        {requestedRole ? `Claiming the ${requestedRole} slot…` : "Joining the feud…"}
+      </h2>
       <p className="text-muted-foreground">Unlocking the kitchen door.</p>
     </div>
   );

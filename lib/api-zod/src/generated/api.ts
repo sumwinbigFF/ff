@@ -33,6 +33,11 @@ export const GetMeResponse = zod.object({
     }),
   ),
   streakDays: zod.number(),
+  proArchitect: zod
+    .boolean()
+    .describe(
+      "True once the user has founded an Arena that completed Tri-Role activation.",
+    ),
   createdAt: zod.coerce.date(),
 });
 
@@ -109,15 +114,52 @@ export const ListChallengesResponseItem = zod.object({
   prepEndAt: zod.coerce.date(),
   voteEndAt: zod.coerce.date(),
   endAt: zod.coerce.date(),
-  phase: zod.enum(["prep", "voting", "outcome", "closed"]),
+  phase: zod.enum(["pending", "prep", "voting", "outcome", "closed"]),
   status: zod.enum(["active", "closed"]),
   visibility: zod.enum(["public", "private"]),
-  inviteToken: zod.string().nullable(),
-  creatorUserId: zod.string().nullable(),
-  isCreator: zod
-    .boolean()
+  inviteToken: zod
+    .string()
+    .nullable()
     .describe(
-      "True when the requesting session is the creator of this challenge.",
+      "Only exposed to the founder. Used to build role-tagged invite URLs.",
+    ),
+  triRole: zod
+    .object({
+      founderId: zod.string().nullable(),
+      founderName: zod.string().nullable(),
+      partnerId: zod.string().nullable(),
+      partnerName: zod.string().nullable(),
+      judgeId: zod.string().nullable(),
+      judgeName: zod.string().nullable(),
+      triRoleCompleteAt: zod.coerce
+        .date()
+        .nullable()
+        .describe(
+          "Timestamp the third role joined and the lifecycle clock started. Null while the Arena is still recruiting.",
+        ),
+      arenaActivationTimeSec: zod
+        .number()
+        .nullable()
+        .describe(
+          "Seconds between Arena creation and Tri-Role completion. Used by the conversion tracker.",
+        ),
+      myRole: zod
+        .union([
+          zod.literal("founder"),
+          zod.literal("partner"),
+          zod.literal("judge"),
+          zod.literal(null),
+        ])
+        .nullable()
+        .describe(
+          "Server-computed role of the requesting session on this Arena.",
+        ),
+      isFounder: zod.boolean(),
+      isPartner: zod.boolean(),
+      isJudge: zod.boolean(),
+    })
+    .describe(
+      "Tri-Role node for an Arena. A feud activates only once founder, partner, and judge are all populated.",
     ),
   sponsorName: zod.string().nullable(),
   sponsorUrl: zod.string().nullable(),
@@ -150,15 +192,52 @@ export const ListActiveChallengesResponseItem = zod.object({
   prepEndAt: zod.coerce.date(),
   voteEndAt: zod.coerce.date(),
   endAt: zod.coerce.date(),
-  phase: zod.enum(["prep", "voting", "outcome", "closed"]),
+  phase: zod.enum(["pending", "prep", "voting", "outcome", "closed"]),
   status: zod.enum(["active", "closed"]),
   visibility: zod.enum(["public", "private"]),
-  inviteToken: zod.string().nullable(),
-  creatorUserId: zod.string().nullable(),
-  isCreator: zod
-    .boolean()
+  inviteToken: zod
+    .string()
+    .nullable()
     .describe(
-      "True when the requesting session is the creator of this challenge.",
+      "Only exposed to the founder. Used to build role-tagged invite URLs.",
+    ),
+  triRole: zod
+    .object({
+      founderId: zod.string().nullable(),
+      founderName: zod.string().nullable(),
+      partnerId: zod.string().nullable(),
+      partnerName: zod.string().nullable(),
+      judgeId: zod.string().nullable(),
+      judgeName: zod.string().nullable(),
+      triRoleCompleteAt: zod.coerce
+        .date()
+        .nullable()
+        .describe(
+          "Timestamp the third role joined and the lifecycle clock started. Null while the Arena is still recruiting.",
+        ),
+      arenaActivationTimeSec: zod
+        .number()
+        .nullable()
+        .describe(
+          "Seconds between Arena creation and Tri-Role completion. Used by the conversion tracker.",
+        ),
+      myRole: zod
+        .union([
+          zod.literal("founder"),
+          zod.literal("partner"),
+          zod.literal("judge"),
+          zod.literal(null),
+        ])
+        .nullable()
+        .describe(
+          "Server-computed role of the requesting session on this Arena.",
+        ),
+      isFounder: zod.boolean(),
+      isPartner: zod.boolean(),
+      isJudge: zod.boolean(),
+    })
+    .describe(
+      "Tri-Role node for an Arena. A feud activates only once founder, partner, and judge are all populated.",
     ),
   sponsorName: zod.string().nullable(),
   sponsorUrl: zod.string().nullable(),
@@ -222,15 +301,52 @@ export const GetChallengeResponse = zod.object({
   prepEndAt: zod.coerce.date(),
   voteEndAt: zod.coerce.date(),
   endAt: zod.coerce.date(),
-  phase: zod.enum(["prep", "voting", "outcome", "closed"]),
+  phase: zod.enum(["pending", "prep", "voting", "outcome", "closed"]),
   status: zod.enum(["active", "closed"]),
   visibility: zod.enum(["public", "private"]),
-  inviteToken: zod.string().nullable(),
-  creatorUserId: zod.string().nullable(),
-  isCreator: zod
-    .boolean()
+  inviteToken: zod
+    .string()
+    .nullable()
     .describe(
-      "True when the requesting session is the creator of this challenge. Server-computed so clients never compare user IDs themselves.",
+      "Only exposed to the founder. Used to build role-tagged invite URLs.",
+    ),
+  triRole: zod
+    .object({
+      founderId: zod.string().nullable(),
+      founderName: zod.string().nullable(),
+      partnerId: zod.string().nullable(),
+      partnerName: zod.string().nullable(),
+      judgeId: zod.string().nullable(),
+      judgeName: zod.string().nullable(),
+      triRoleCompleteAt: zod.coerce
+        .date()
+        .nullable()
+        .describe(
+          "Timestamp the third role joined and the lifecycle clock started. Null while the Arena is still recruiting.",
+        ),
+      arenaActivationTimeSec: zod
+        .number()
+        .nullable()
+        .describe(
+          "Seconds between Arena creation and Tri-Role completion. Used by the conversion tracker.",
+        ),
+      myRole: zod
+        .union([
+          zod.literal("founder"),
+          zod.literal("partner"),
+          zod.literal("judge"),
+          zod.literal(null),
+        ])
+        .nullable()
+        .describe(
+          "Server-computed role of the requesting session on this Arena.",
+        ),
+      isFounder: zod.boolean(),
+      isPartner: zod.boolean(),
+      isJudge: zod.boolean(),
+    })
+    .describe(
+      "Tri-Role node for an Arena. A feud activates only once founder, partner, and judge are all populated.",
     ),
   sponsorName: zod.string().nullable(),
   sponsorUrl: zod.string().nullable(),
@@ -278,14 +394,44 @@ export const GetChallengeResponse = zod.object({
 });
 
 /**
- * @summary Accept an invite to a private feud (sets invite cookie)
+ * @summary Accept an invite to a feud (sets invite cookie, optionally claims a Tri-Role slot)
  */
 export const AcceptInviteParams = zod.object({
   token: zod.coerce.string(),
 });
 
+export const AcceptInviteBody = zod.object({
+  role: zod
+    .enum(["partner", "judge"])
+    .optional()
+    .describe(
+      "Tri-Role slot to claim. Omit to just unlock invite-cookie access without taking a role.",
+    ),
+});
+
 export const AcceptInviteResponse = zod.object({
   challengeId: zod.number(),
+  role: zod
+    .union([
+      zod.literal("founder"),
+      zod.literal("partner"),
+      zod.literal("judge"),
+      zod.literal(null),
+    ])
+    .nullable()
+    .describe(
+      "The role this user holds on the feud after this call (founder if they were already the founder).",
+    ),
+  slotFilled: zod
+    .boolean()
+    .describe(
+      "True if this call filled a previously-empty partner\/judge slot.",
+    ),
+  triRoleNowComplete: zod
+    .boolean()
+    .describe(
+      "True if filling this slot completed the Tri-Role and started the lifecycle clock.",
+    ),
 });
 
 /**

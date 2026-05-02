@@ -29,6 +29,7 @@ import {
 import { cn } from "@/lib/utils";
 import { PhaseTimeline, type Phase } from "@/components/phase-timeline";
 import { NextActionsCard } from "@/components/next-actions-card";
+import { TeamView } from "@/components/team-view";
 
 function platformIcon(p: string) {
   switch (p) {
@@ -55,6 +56,7 @@ function rankIcon(rank: number) {
 function useLivePhase(c: {
   startAt: string; prepEndAt: string; voteEndAt: string; endAt: string;
   status: string;
+  triRole: { triRoleCompleteAt: string | null };
 } | undefined): Phase {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -62,6 +64,10 @@ function useLivePhase(c: {
     return () => clearInterval(id);
   }, []);
   if (!c) return "prep";
+  // Tri-Role gate: until the third role joins, the lifecycle clock has not
+  // started — server returns 'pending' and we mirror that here. The only way
+  // out of pending is an /invites/:token/accept that triggers a refetch.
+  if (c.triRole.triRoleCompleteAt == null) return "pending";
   if (c.status === "closed") return "closed";
   if (now >= new Date(c.endAt).getTime()) return "closed";
   if (now < new Date(c.prepEndAt).getTime()) return "prep";
@@ -277,6 +283,11 @@ export default function ChallengeDetail() {
           voteEndAt: String(challenge.voteEndAt),
           endAt: String(challenge.endAt),
           status: challenge.status,
+          triRole: {
+            triRoleCompleteAt: challenge.triRole.triRoleCompleteAt
+              ? String(challenge.triRole.triRoleCompleteAt)
+              : null,
+          },
         }
       : undefined,
   );
@@ -346,7 +357,8 @@ export default function ChallengeDetail() {
       toast({
         title: "Cooking is closed",
         description:
-          livePhase === "voting" ? "This arena is in the Voting phase."
+          livePhase === "pending" ? "Lock in the Partner and Judge before cooking opens."
+          : livePhase === "voting" ? "This arena is in the Voting phase."
           : livePhase === "outcome" ? "This arena is in the Outcome phase."
           : "This arena has closed.",
       });
@@ -357,15 +369,17 @@ export default function ChallengeDetail() {
     duelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  // For private feuds, share the invite-token URL (so non-creators can unlock
+  // For private feuds, share the invite-token URL (so non-founders can unlock
   // the cookie); for public feuds, share the canonical challenge URL.
+  // Server only sets `inviteToken` for the founder, so this is naturally null
+  // for everyone else.
   const inviteUrl =
     challenge.visibility === "private" && challenge.inviteToken && typeof window !== "undefined"
       ? `${window.location.origin}${import.meta.env.BASE_URL}invite/${challenge.inviteToken}`
       : null;
-  // Trust the server-computed flag — never compare user IDs on the client
+  // Trust the server-computed flags — never compare user IDs on the client
   // (the `me` query and the `challenge` query can race or use stale data).
-  const isCreator = challenge.isCreator === true;
+  const isFounder = challenge.triRole.isFounder;
 
   const handleShare = async () => {
     const url =
@@ -481,8 +495,9 @@ export default function ChallengeDetail() {
                 </p>
               )}
 
-              {/* Creator-only invite banner for private feuds */}
-              {isCreator && inviteUrl && (
+              {/* Founder-only one-tap "share invite token" for private feuds.
+                  Per-role share buttons live in the Team View below. */}
+              {isFounder && inviteUrl && (
                 <div
                   data-testid="banner-invite"
                   className="rounded-2xl border border-foreground/15 bg-foreground/[0.03] p-4 max-w-xl space-y-3"
@@ -493,9 +508,9 @@ export default function ChallengeDetail() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-eyebrow text-[10px] text-foreground/60">Your private feud</p>
-                      <p className="font-display font-semibold text-base">Invite your crew</p>
+                      <p className="font-display font-semibold text-base">General invite link</p>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Anyone with this link can cook and vote. Only you and your invitees can see it.
+                        Use this link for anyone outside the Tri-Role. They&rsquo;ll be able to view and vote.
                       </p>
                     </div>
                   </div>
@@ -557,6 +572,14 @@ export default function ChallengeDetail() {
       </section>
 
       <div className="container mx-auto px-4 py-12 space-y-12" ref={duelRef}>
+        {/* TEAM VIEW — Tri-Role recruitment / status. Always rendered, but
+            stands alone when the Arena is still pending (clock hasn't started). */}
+        <TeamView triRole={challenge.triRole} inviteToken={challenge.inviteToken} />
+
+        {/* The duel/plates/leaderboard surfaces only make sense once the
+            Arena is activated — hide them while pending. */}
+        {livePhase !== "pending" && (
+          <>
         {/* DUEL — top 2 head-to-head */}
         {hasDuel && duelA && duelB && (
           <section>
@@ -624,7 +647,7 @@ export default function ChallengeDetail() {
             )}
           </div>
 
-          {/* TOP CHEF */}
+          {/* TOP CHEF — only meaningful once submissions exist */}
           <aside className="lg:sticky lg:top-20 lg:self-start">
             <div className="bg-card rounded-2xl border border-border recipe-shadow overflow-hidden">
               <div className="p-5 border-b border-border bg-secondary/40 flex items-center gap-2">
@@ -656,6 +679,8 @@ export default function ChallengeDetail() {
             </div>
           </aside>
         </div>
+          </>
+        )}
       </div>
 
       <SubmitDialog challengeId={id} open={submitOpen} onOpenChange={setSubmitOpen} />
@@ -701,7 +726,8 @@ export default function ChallengeDetail() {
 
 function PhaseBadge({ phase }: { phase: Phase }) {
   const cfg =
-    phase === "prep" ? { label: "Prep & Cook", cls: "bg-primary/10 text-primary" }
+    phase === "pending" ? { label: "Awaiting Tri-Role", cls: "bg-foreground/10 text-foreground/80" }
+    : phase === "prep" ? { label: "Prep & Cook", cls: "bg-primary/10 text-primary" }
     : phase === "voting" ? { label: "Voting open", cls: "bg-accent/15 text-accent" }
     : phase === "outcome" ? { label: "Outcome", cls: "bg-amber-500/15 text-amber-700" }
     : { label: "Closed", cls: "bg-muted text-muted-foreground" };

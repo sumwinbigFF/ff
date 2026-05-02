@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { Salad, Trophy, Award, Menu } from "lucide-react";
+import { Salad, Trophy, Award, Menu, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useGetMe } from "@workspace/api-client-react";
 
@@ -36,6 +36,16 @@ export function Navbar() {
           </Button>
           {user ? (
             <div className="flex items-center gap-3">
+              {user.proArchitect && (
+                <span
+                  data-testid="badge-pro-architect"
+                  title="Pro Architect — your Arena reached the Tri-Role"
+                  className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-amber-500/15 text-amber-700 border border-amber-500/40 font-eyebrow text-[10px]"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  Pro Architect
+                </span>
+              )}
               <div className="hidden sm:flex flex-col items-end leading-tight">
                 <span className="text-sm font-semibold">{user.displayName}</span>
                 <span className="text-[11px] text-primary font-bold tracking-wider">{user.points} PTS</span>

@@ -63,18 +63,25 @@ router.post("/challenges/:challengeId/submissions", async (req, res): Promise<vo
   // maxSubmissionsPerUser cap.
   const txResult = await db.transaction(async (tx) => {
     const lockRows = await tx.execute<{
-      id: number; status: string; start_at: Date; end_at: Date; max_submissions_per_user: number | null;
+      id: number; status: string; start_at: Date; end_at: Date;
+      max_submissions_per_user: number | null;
+      tri_role_complete_at: Date | null;
     }>(sql`
-      SELECT id, status, start_at, end_at, max_submissions_per_user
+      SELECT id, status, start_at, end_at, max_submissions_per_user, tri_role_complete_at
       FROM challenges
       WHERE id = ${params.data.challengeId}
       FOR UPDATE
     `);
     const challenge = (lockRows as unknown as {
-      rows: { id: number; status: string; start_at: Date; end_at: Date; max_submissions_per_user: number | null }[];
+      rows: { id: number; status: string; start_at: Date; end_at: Date; max_submissions_per_user: number | null; tri_role_complete_at: Date | null }[];
     }).rows[0];
     if (!challenge) return { kind: "notFound" as const };
-    const phase = computePhase(new Date(challenge.start_at), new Date(challenge.end_at), challenge.status);
+    const phase = computePhase(
+      new Date(challenge.start_at),
+      new Date(challenge.end_at),
+      challenge.status,
+      challenge.tri_role_complete_at,
+    );
     if (phase !== "prep") {
       return { kind: "wrongPhase" as const, phase };
     }
@@ -108,7 +115,8 @@ router.post("/challenges/:challengeId/submissions", async (req, res): Promise<vo
   }
   if (txResult.kind === "wrongPhase") {
     const reason =
-      txResult.phase === "voting" ? "Cooking is closed — this arena is in the Voting phase."
+      txResult.phase === "pending" ? "This arena is still recruiting — Partner and Judge slots must be filled before cooking opens."
+      : txResult.phase === "voting" ? "Cooking is closed — this arena is in the Voting phase."
       : txResult.phase === "outcome" ? "Cooking is closed — this arena is in the Outcome phase."
       : "This battle is over.";
     res.status(400).json({ error: reason });

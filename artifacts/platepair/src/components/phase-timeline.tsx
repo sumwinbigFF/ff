@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { Sparkles, Vote, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type Phase = "prep" | "voting" | "outcome" | "closed";
+export type Phase = "pending" | "prep" | "voting" | "outcome" | "closed";
 
-const STEPS: { key: Exclude<Phase, "closed">; label: string; Icon: typeof Sparkles }[] = [
+type ActiveStep = Exclude<Phase, "closed" | "pending">;
+
+const STEPS: { key: ActiveStep; label: string; Icon: typeof Sparkles }[] = [
   { key: "prep", label: "Prep & Cook", Icon: Sparkles },
   { key: "voting", label: "Voting", Icon: Vote },
   { key: "outcome", label: "Outcome", Icon: Trophy },
@@ -30,6 +32,26 @@ export function PhaseTimeline({
     return () => clearInterval(id);
   }, []);
 
+  // Pre-Tri-Role: there is no clock yet, so the per-step progress bars would
+  // be meaningless. Render a compact placeholder instead. The Team View on the
+  // challenge page is the actual call-to-action while in this state.
+  if (phase === "pending") {
+    return (
+      <div className="space-y-2" aria-label="Battle phase timeline">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-eyebrow text-[10px] text-muted-foreground">Battle phase</span>
+          <span className="text-[11px] font-mono text-foreground/70">Awaiting Tri-Role</span>
+        </div>
+        <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+          <div className="h-full bg-primary/20 animate-pulse" style={{ width: "100%" }} />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          The 144-hour clock starts once the Founder, Partner, and Judge slots are filled.
+        </p>
+      </div>
+    );
+  }
+
   const start = new Date(startAt).getTime();
   const prepEnd = new Date(prepEndAt).getTime();
   const voteEnd = new Date(voteEndAt).getTime();
@@ -41,7 +63,7 @@ export function PhaseTimeline({
     return Math.max(0, Math.min(1, (now - phaseStart) / total));
   }
 
-  const phaseProgress: Record<Exclude<Phase, "closed">, number> = {
+  const phaseProgress: Record<ActiveStep, number> = {
     prep: progressIn(start, prepEnd),
     voting: progressIn(prepEnd, voteEnd),
     outcome: progressIn(voteEnd, end),

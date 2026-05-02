@@ -32,18 +32,19 @@ const CHALLENGES: Array<{
   startHoursAgo: number; endHoursFromNow: number;
   sponsorName?: string; sponsorUrl?: string; maxSubmissionsPerUser?: number;
   visibility?: "public" | "private";
+  founderIdx: number; partnerIdx: number; judgeIdx: number;
 }> = [
-  // PREP — started 12h ago, 132h left → ~8% in (prep)
-  { srcIdx: 0, title: "$5 Smashburger Showdown", prompt: "Recreate the smashburger hack — keep it under $5. Photo of your final plate.", startHoursAgo: 12, endHoursFromNow: 132 },
+  // PREP — started 12h ago, 132h left → ~8% in (prep). Tri-Role complete.
+  { srcIdx: 0, title: "$5 Smashburger Showdown", prompt: "Recreate the smashburger hack — keep it under $5. Photo of your final plate.", startHoursAgo: 12, endHoursFromNow: 132, founderIdx: 0, partnerIdx: 1, judgeIdx: 2 },
   // VOTING — started 80h ago, 64h left → ~56% in (voting). Sponsored arena.
-  { srcIdx: 1, title: "$10 Dinner Challenge", prompt: "Cook a full dinner for two with HelloFresh-style ingredients. Stay under $10.", startHoursAgo: 80, endHoursFromNow: 64, sponsorName: "HelloFresh", sponsorUrl: "https://www.hellofresh.com/", maxSubmissionsPerUser: 1 },
+  { srcIdx: 1, title: "$10 Dinner Challenge", prompt: "Cook a full dinner for two with HelloFresh-style ingredients. Stay under $10.", startHoursAgo: 80, endHoursFromNow: 64, sponsorName: "HelloFresh", sponsorUrl: "https://www.hellofresh.com/", maxSubmissionsPerUser: 1, founderIdx: 3, partnerIdx: 4, judgeIdx: 5 },
   // OUTCOME — started 130h ago, 14h left → ~90% in (outcome)
-  { srcIdx: 2, title: "Hot Honey Chicken Faceoff", prompt: "Crispy chicken, hot honey, your twist. Plate it like a magazine cover.", startHoursAgo: 130, endHoursFromNow: 14 },
+  { srcIdx: 2, title: "Hot Honey Chicken Faceoff", prompt: "Crispy chicken, hot honey, your twist. Plate it like a magazine cover.", startHoursAgo: 130, endHoursFromNow: 14, founderIdx: 6, partnerIdx: 7, judgeIdx: 0 },
   // PRIVATE — invite-only feud. Hidden from public lists.
-  { srcIdx: 3, title: "Kitchen Crew Ramen Cook-Off", prompt: "Friends-only feud — your favorite spicy ramen variant. Bring the heat.", startHoursAgo: 6, endHoursFromNow: 138, visibility: "private" },
+  { srcIdx: 3, title: "Kitchen Crew Ramen Cook-Off", prompt: "Friends-only feud — your favorite spicy ramen variant. Bring the heat.", startHoursAgo: 6, endHoursFromNow: 138, visibility: "private", founderIdx: 0, partnerIdx: 1, judgeIdx: 2 },
   // CLOSED
-  { srcIdx: 3, title: "60-Second Ramen Remix", prompt: "Spicy ramen, your way. Add one unexpected ingredient.", startHoursAgo: 200, endHoursFromNow: -56 },
-  { srcIdx: 4, title: "Birria Taco Cheese-Pull Challenge", prompt: "Get the cheese pull, get the consomé. Best plate wins.", startHoursAgo: 220, endHoursFromNow: -76 },
+  { srcIdx: 3, title: "60-Second Ramen Remix", prompt: "Spicy ramen, your way. Add one unexpected ingredient.", startHoursAgo: 200, endHoursFromNow: -56, founderIdx: 1, partnerIdx: 2, judgeIdx: 3 },
+  { srcIdx: 4, title: "Birria Taco Cheese-Pull Challenge", prompt: "Get the cheese pull, get the consomé. Best plate wins.", startHoursAgo: 220, endHoursFromNow: -76, founderIdx: 2, partnerIdx: 3, judgeIdx: 4 },
 ];
 
 const SEED_PRIVATE_INVITE_TOKEN = "demo-invite-private-feud-2026";
@@ -96,12 +97,15 @@ async function main() {
 
   console.log("Creating challenges…");
   const challengeIds: number[] = [];
+  const founderIds = new Set<string>();
   const now = new Date();
   for (const c of CHALLENGES) {
     const startAt = new Date(now.getTime() - c.startHoursAgo * 60 * 60 * 1000);
     const endAt = new Date(now.getTime() + c.endHoursFromNow * 60 * 60 * 1000);
     const status = c.endHoursFromNow > 0 ? "active" : "closed";
     const isPrivate = c.visibility === "private";
+    const founderId = userIds[c.founderIdx];
+    founderIds.add(founderId);
     const [row] = await db.insert(challengesTable).values({
       sourceLinkId: sourceLinkIds[c.srcIdx],
       title: c.title,
@@ -110,15 +114,26 @@ async function main() {
       endAt,
       status,
       visibility: isPrivate ? "private" : "public",
-      // Use a stable token for the seed private feud so testing is reproducible.
-      inviteToken: isPrivate ? SEED_PRIVATE_INVITE_TOKEN : null,
-      // Pretend the first seeded user is the creator of any private feud.
-      creatorUserId: isPrivate ? userIds[0] : null,
+      // Every Arena (public OR private) has an invite token — Founders use
+      // it to build role-tagged URLs for Partner/Judge recruitment. Stable
+      // token only for the seed private feud so e2e tests are reproducible.
+      inviteToken: isPrivate ? SEED_PRIVATE_INVITE_TOKEN : randomBytes(12).toString("base64url"),
+      founderId,
+      partnerId: userIds[c.partnerIdx],
+      judgeId: userIds[c.judgeIdx],
+      // Tri-Role pre-completed at startAt so the seed lifecycle phases are
+      // unchanged from before the Tri-Role rollout.
+      triRoleCompleteAt: startAt,
       sponsorName: c.sponsorName ?? null,
       sponsorUrl: c.sponsorUrl ?? null,
       maxSubmissionsPerUser: c.maxSubmissionsPerUser ?? null,
     }).returning();
     challengeIds.push(row.id);
+  }
+
+  console.log("Marking Pro Architects…");
+  for (const fid of founderIds) {
+    await db.update(usersTable).set({ proArchitect: true }).where(eq(usersTable.id, fid));
   }
 
   console.log("Creating submissions…");

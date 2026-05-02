@@ -16,6 +16,8 @@ import {
   getSubmissionsWithVotes,
   getChallengeLeaderboard,
   refreshChallengeStatuses,
+  buildTriRole,
+  fetchDisplayNames,
 } from "../lib/challengeQueries";
 import { lifecycleDates, computePhase } from "../lib/lifecycle";
 import { canAccessChallenge, loadAccessibleChallenge } from "../lib/privateAccess";
@@ -45,11 +47,14 @@ router.get("/challenges/daily-winners", async (_req, res): Promise<void> => {
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
 
-  // Daily Winners is a public surface — never expose private feuds here.
+  // Daily Winners is a public surface — never expose private OR
+  // pending (Tri-Role-incomplete) feuds here.
   const challenges = await db
     .select()
     .from(challengesTable)
-    .where(sql`${challengesTable.createdAt} >= ${todayStart} AND ${challengesTable.visibility} = 'public'`);
+    .where(sql`${challengesTable.createdAt} >= ${todayStart}
+      AND ${challengesTable.visibility} = 'public'
+      AND ${challengesTable.triRoleCompleteAt} IS NOT NULL`);
 
   const winners = [];
   for (const ch of challenges) {
@@ -117,7 +122,10 @@ router.get("/challenges/:id", async (req, res): Promise<void> => {
     id: row.challenges.id,
     visibility: row.challenges.visibility,
     inviteToken: row.challenges.inviteToken,
-    creatorUserId: row.challenges.creatorUserId,
+    founderId: row.challenges.founderId,
+    partnerId: row.challenges.partnerId,
+    judgeId: row.challenges.judgeId,
+    triRoleCompleteAt: row.challenges.triRoleCompleteAt,
   });
   if (!allowed) {
     res.status(403).json({ error: "This is a private feud — invite required." });
@@ -132,7 +140,18 @@ router.get("/challenges/:id", async (req, res): Promise<void> => {
     leaderboard[0]?.mediaUrl ?? submissions[0]?.mediaUrl ?? row.source_links.thumbnailUrl ?? null;
 
   const { prepEndAt, voteEndAt } = lifecycleDates(row.challenges.startAt, row.challenges.endAt);
-  const phase = computePhase(row.challenges.startAt, row.challenges.endAt, row.challenges.status);
+  const phase = computePhase(
+    row.challenges.startAt,
+    row.challenges.endAt,
+    row.challenges.status,
+    row.challenges.triRoleCompleteAt,
+  );
+  const nameById = await fetchDisplayNames([
+    row.challenges.founderId,
+    row.challenges.partnerId,
+    row.challenges.judgeId,
+  ]);
+  const triRole = buildTriRole(row.challenges, req.userId, nameById);
 
   res.json(
     GetChallengeResponse.parse({
@@ -147,9 +166,8 @@ router.get("/challenges/:id", async (req, res): Promise<void> => {
       phase,
       status: row.challenges.status,
       visibility: row.challenges.visibility,
-      inviteToken: row.challenges.inviteToken,
-      creatorUserId: row.challenges.creatorUserId,
-      isCreator: !!req.userId && req.userId === row.challenges.creatorUserId,
+      inviteToken: triRole.isFounder ? row.challenges.inviteToken : null,
+      triRole,
       sponsorName: row.challenges.sponsorName,
       sponsorUrl: row.challenges.sponsorUrl,
       maxSubmissionsPerUser: row.challenges.maxSubmissionsPerUser,

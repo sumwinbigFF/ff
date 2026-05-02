@@ -24,6 +24,8 @@ export interface User {
   winCount: number;
   badges: Badge[];
   streakDays: number;
+  /** True once the user has founded an Arena that completed Tri-Role activation. */
+  proArchitect: boolean;
   createdAt: string;
 }
 
@@ -78,6 +80,7 @@ export type ChallengeWithStatsPhase =
   (typeof ChallengeWithStatsPhase)[keyof typeof ChallengeWithStatsPhase];
 
 export const ChallengeWithStatsPhase = {
+  pending: "pending",
   prep: "prep",
   voting: "voting",
   outcome: "outcome",
@@ -100,6 +103,56 @@ export const ChallengeWithStatsVisibility = {
   private: "private",
 } as const;
 
+/**
+ * Server-computed role of the requesting session on this Arena.
+ * @nullable
+ */
+export type TriRoleMyRole =
+  | (typeof TriRoleMyRole)[keyof typeof TriRoleMyRole]
+  | null;
+
+export const TriRoleMyRole = {
+  founder: "founder",
+  partner: "partner",
+  judge: "judge",
+} as const;
+
+/**
+ * Tri-Role node for an Arena. A feud activates only once founder, partner, and judge are all populated.
+ */
+export interface TriRole {
+  /** @nullable */
+  founderId: string | null;
+  /** @nullable */
+  founderName: string | null;
+  /** @nullable */
+  partnerId: string | null;
+  /** @nullable */
+  partnerName: string | null;
+  /** @nullable */
+  judgeId: string | null;
+  /** @nullable */
+  judgeName: string | null;
+  /**
+   * Timestamp the third role joined and the lifecycle clock started. Null while the Arena is still recruiting.
+   * @nullable
+   */
+  triRoleCompleteAt: string | null;
+  /**
+   * Seconds between Arena creation and Tri-Role completion. Used by the conversion tracker.
+   * @nullable
+   */
+  arenaActivationTimeSec: number | null;
+  /**
+   * Server-computed role of the requesting session on this Arena.
+   * @nullable
+   */
+  myRole: TriRoleMyRole;
+  isFounder: boolean;
+  isPartner: boolean;
+  isJudge: boolean;
+}
+
 export interface ChallengeWithStats {
   id: number;
   sourceLinkId: number;
@@ -112,12 +165,12 @@ export interface ChallengeWithStats {
   phase: ChallengeWithStatsPhase;
   status: ChallengeWithStatsStatus;
   visibility: ChallengeWithStatsVisibility;
-  /** @nullable */
+  /**
+   * Only exposed to the founder. Used to build role-tagged invite URLs.
+   * @nullable
+   */
   inviteToken: string | null;
-  /** @nullable */
-  creatorUserId: string | null;
-  /** True when the requesting session is the creator of this challenge. */
-  isCreator: boolean;
+  triRole: TriRole;
   /** @nullable */
   sponsorName: string | null;
   /** @nullable */
@@ -137,14 +190,54 @@ export interface SourceLinkWithChallenge {
   challenge: ChallengeWithStats;
 }
 
+/**
+ * Tri-Role slot to claim. Omit to just unlock invite-cookie access without taking a role.
+ */
+export type AcceptInviteBodyRole =
+  (typeof AcceptInviteBodyRole)[keyof typeof AcceptInviteBodyRole];
+
+export const AcceptInviteBodyRole = {
+  partner: "partner",
+  judge: "judge",
+} as const;
+
+export interface AcceptInviteBody {
+  /** Tri-Role slot to claim. Omit to just unlock invite-cookie access without taking a role. */
+  role?: AcceptInviteBodyRole;
+}
+
+/**
+ * The role this user holds on the feud after this call (founder if they were already the founder).
+ * @nullable
+ */
+export type AcceptInviteResponseRole =
+  | (typeof AcceptInviteResponseRole)[keyof typeof AcceptInviteResponseRole]
+  | null;
+
+export const AcceptInviteResponseRole = {
+  founder: "founder",
+  partner: "partner",
+  judge: "judge",
+} as const;
+
 export interface AcceptInviteResponse {
   challengeId: number;
+  /**
+   * The role this user holds on the feud after this call (founder if they were already the founder).
+   * @nullable
+   */
+  role: AcceptInviteResponseRole;
+  /** True if this call filled a previously-empty partner/judge slot. */
+  slotFilled: boolean;
+  /** True if filling this slot completed the Tri-Role and started the lifecycle clock. */
+  triRoleNowComplete: boolean;
 }
 
 export type ChallengeDetailPhase =
   (typeof ChallengeDetailPhase)[keyof typeof ChallengeDetailPhase];
 
 export const ChallengeDetailPhase = {
+  pending: "pending",
   prep: "prep",
   voting: "voting",
   outcome: "outcome",
@@ -206,12 +299,12 @@ export interface ChallengeDetail {
   phase: ChallengeDetailPhase;
   status: ChallengeDetailStatus;
   visibility: ChallengeDetailVisibility;
-  /** @nullable */
+  /**
+   * Only exposed to the founder. Used to build role-tagged invite URLs.
+   * @nullable
+   */
   inviteToken: string | null;
-  /** @nullable */
-  creatorUserId: string | null;
-  /** True when the requesting session is the creator of this challenge. Server-computed so clients never compare user IDs themselves. */
-  isCreator: boolean;
+  triRole: TriRole;
   /** @nullable */
   sponsorName: string | null;
   /** @nullable */

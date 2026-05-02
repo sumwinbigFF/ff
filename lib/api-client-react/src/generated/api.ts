@@ -17,6 +17,7 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AcceptInviteBody,
   AcceptInviteResponse,
   ChallengeDetail,
   ChallengeWithStats,
@@ -857,7 +858,7 @@ export function useGetChallenge<
 }
 
 /**
- * @summary Accept an invite to a private feud (sets invite cookie)
+ * @summary Accept an invite to a feud (sets invite cookie, optionally claims a Tri-Role slot)
  */
 export const getAcceptInviteUrl = (token: string) => {
   return `/api/invites/${token}/accept`;
@@ -865,11 +866,14 @@ export const getAcceptInviteUrl = (token: string) => {
 
 export const acceptInvite = async (
   token: string,
+  acceptInviteBody?: AcceptInviteBody,
   options?: RequestInit,
 ): Promise<AcceptInviteResponse> => {
   return customFetch<AcceptInviteResponse>(getAcceptInviteUrl(token), {
     ...options,
     method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(acceptInviteBody),
   });
 };
 
@@ -880,14 +884,14 @@ export const getAcceptInviteMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof acceptInvite>>,
     TError,
-    { token: string },
+    { token: string; data: BodyType<AcceptInviteBody> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof acceptInvite>>,
   TError,
-  { token: string },
+  { token: string; data: BodyType<AcceptInviteBody> },
   TContext
 > => {
   const mutationKey = ["acceptInvite"];
@@ -901,11 +905,11 @@ export const getAcceptInviteMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof acceptInvite>>,
-    { token: string }
+    { token: string; data: BodyType<AcceptInviteBody> }
   > = (props) => {
-    const { token } = props ?? {};
+    const { token, data } = props ?? {};
 
-    return acceptInvite(token, requestOptions);
+    return acceptInvite(token, data, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -914,11 +918,11 @@ export const getAcceptInviteMutationOptions = <
 export type AcceptInviteMutationResult = NonNullable<
   Awaited<ReturnType<typeof acceptInvite>>
 >;
-
+export type AcceptInviteMutationBody = BodyType<AcceptInviteBody>;
 export type AcceptInviteMutationError = ErrorType<void>;
 
 /**
- * @summary Accept an invite to a private feud (sets invite cookie)
+ * @summary Accept an invite to a feud (sets invite cookie, optionally claims a Tri-Role slot)
  */
 export const useAcceptInvite = <
   TError = ErrorType<void>,
@@ -927,14 +931,14 @@ export const useAcceptInvite = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof acceptInvite>>,
     TError,
-    { token: string },
+    { token: string; data: BodyType<AcceptInviteBody> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof acceptInvite>>,
   TError,
-  { token: string },
+  { token: string; data: BodyType<AcceptInviteBody> },
   TContext
 > => {
   return useMutation(getAcceptInviteMutationOptions(options));

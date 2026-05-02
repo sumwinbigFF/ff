@@ -28,15 +28,24 @@ router.post("/submissions/:submissionId/vote", async (req, res): Promise<void> =
     id: row.challenge.id,
     visibility: row.challenge.visibility,
     inviteToken: row.challenge.inviteToken,
-    creatorUserId: row.challenge.creatorUserId,
+    founderId: row.challenge.founderId,
+    partnerId: row.challenge.partnerId,
+    judgeId: row.challenge.judgeId,
+    triRoleCompleteAt: row.challenge.triRoleCompleteAt,
   })) {
     res.status(403).json({ error: "This is a private feud — invite required." });
     return;
   }
-  const phase = computePhase(new Date(row.challenge.startAt), new Date(row.challenge.endAt), row.challenge.status);
+  const phase = computePhase(
+    new Date(row.challenge.startAt),
+    new Date(row.challenge.endAt),
+    row.challenge.status,
+    row.challenge.triRoleCompleteAt,
+  );
   if (phase !== "voting") {
     const reason =
-      phase === "prep" ? "Voting hasn't opened yet — this arena is still in the Prep phase."
+      phase === "pending" ? "This arena is still recruiting — Partner and Judge slots must be filled before voting opens."
+      : phase === "prep" ? "Voting hasn't opened yet — this arena is still in the Prep phase."
       : phase === "outcome" ? "Voting is closed — this arena is in the Outcome phase."
       : "This battle is over.";
     res.status(400).json({ error: reason });
