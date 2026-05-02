@@ -54,6 +54,16 @@ See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and pa
 - `/leaderboard` — Global leaderboard (`useGetUserLeaderboard`).
 - `/winners` — Today's daily winners (`useGetDailyWinners`).
 
+### Brand & UI system (HelloFresh-inspired recipe-card aesthetic)
+
+- **Palette** (`artifacts/platepair/src/index.css`): primary deep recipe-card green `HSL 145 64% 28%`, accent burnt-orange `HSL 22 92% 44%` (reserved for the Pantry Bar / sponsor pill), warm cream background `HSL 36 33% 97%`. Dark mode mirrors with brighter green primary on a deep green-black bg. Do **not** reintroduce the previous orange-primary palette or the Flame motif.
+- **Typography**: Fraunces serif for display/headings (`--app-font-display`), Outfit sans for body. `.font-eyebrow` utility = uppercase, tracking-widest, weight 700. `.recipe-shadow` / `.recipe-shadow-lg` = soft green-tinted shadows for elevated cards.
+- **Arena Card** (`home.tsx → ArenaCard`): 4:3 cover, platform pill top-left, sponsor pill top-right, countdown bottom-left, title + prompt + cooks/votes metadata, explicit pill-shaped "Enter the Feud" CTA at the bottom.
+- **Arena page** (`challenge.tsx`):
+  - **Duel section** renders top-2 by `challenge.leaderboard` order (mapped back to submission objects) so it never disagrees with the Top Chef sidebar's tie-breaks. A/B badges + center "VS" + large h-12 vote buttons.
+  - "More plates" grid below for the rest.
+  - **Pantry Bar**: fixed bottom region rendered iff `challenge.sponsorUrl && challenge.sponsorName`. Uses `Button asChild` + anchor child (no nested interactives), `aria-label`, `role="region"`, and `paddingBottom: env(safe-area-inset-bottom)` for iOS. Page wrapper adds `pb-24` only when the bar is shown.
+
 ### Codegen note
 
 `lib/api-spec/orval.config.ts` deliberately omits the `schemas` key in the zod target and sets `indexFiles: false` to avoid duplicate identifier conflicts with the React Query target. The codegen script in `lib/api-spec/package.json` rewrites `lib/api-zod/src/index.ts` to a single `export * from './generated/api'` after orval runs. **Do not revert this.**
