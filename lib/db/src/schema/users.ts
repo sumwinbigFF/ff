@@ -27,6 +27,11 @@ export const usersTable = pgTable("users", {
   // Counter is monotonic; spending tickets will decrement when we wire
   // the draw. Free users always stay at 0.
   fineFeudTickets: integer("fine_feud_tickets").notNull().default(0),
+  // PDF#6 — Clerk linkage. ff_uid stays the canonical id for existing
+  // guest data; on first sign-in we stamp the Clerk userId here so future
+  // Clerk-authenticated requests resolve back to the same row.
+  clerkUserId: text("clerk_user_id").unique(),
+  claimedAt: timestamp("claimed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

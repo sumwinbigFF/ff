@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
-import { db, challengesTable, sourceLinksTable } from "@workspace/db";
+import { db, challengesTable, sourceLinksTable, usersTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
+import { isElite } from "../lib/elite";
 import {
   ListChallengesQueryParams,
   ListChallengesResponse,
@@ -41,14 +42,12 @@ router.get("/challenges/active", async (req, res): Promise<void> => {
   res.json(ListActiveChallengesResponse.parse(data));
 });
 
-router.get("/challenges/daily-winners", async (_req, res): Promise<void> => {
+router.get("/challenges/daily-winners", async (req, res): Promise<void> => {
   await refreshChallengeStatuses();
 
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
 
-  // Daily Winners is a public surface — never expose private OR
-  // pending (Tri-Role-incomplete) feuds here.
   const challenges = await db
     .select()
     .from(challengesTable)
@@ -76,7 +75,17 @@ router.get("/challenges/daily-winners", async (_req, res): Promise<void> => {
   }
 
   winners.sort((a, b) => b.voteCount - a.voteCount);
-  res.json(GetDailyWinnersResponse.parse(winners));
+
+  // PDF#6 — server-enforced Elite gate (mirror /users/leaderboard).
+  // Free users only ever receive the top 3; Elite see them all.
+  const [me] = await db
+    .select({ proArchitect: usersTable.proArchitect, proUntil: usersTable.proUntil })
+    .from(usersTable)
+    .where(eq(usersTable.id, req.userId))
+    .limit(1);
+  const trimmed = isElite(me ?? null) ? winners : winners.slice(0, 3);
+
+  res.json(GetDailyWinnersResponse.parse(trimmed));
 });
 
 router.get("/challenges/:id/leaderboard", async (req, res): Promise<void> => {

@@ -13,6 +13,8 @@ import feedRouter from "./feed";
 import blurbsRouter from "./blurbs";
 import vibePlansRouter from "./vibePlans";
 import eventsRouter from "./events";
+import stripeRouter from "./stripe";
+import claimRouter from "./claim";
 
 const router: IRouter = Router();
 
@@ -30,5 +32,7 @@ router.use(feedRouter);
 router.use(blurbsRouter);
 router.use(vibePlansRouter);
 router.use(eventsRouter);
+router.use(stripeRouter);
+router.use(claimRouter);
 
 export default router;
