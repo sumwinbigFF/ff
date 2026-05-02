@@ -59,6 +59,7 @@ router.get("/users/me", async (req, res): Promise<void> => {
       nextTierRemaining: tier.remaining,
       isElite: eliteFlag,
       weeklyArenasFounded,
+      fineFeudTickets: user.fineFeudTickets,
       badges: badges.map((b) => ({
         id: b.badgeId,
         name: b.badgeName,

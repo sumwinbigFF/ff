@@ -67,6 +67,9 @@ export interface User {
   /** Arenas this user has founded in the last 7 days. Used to enforce the free-tier weekly cap (1/week unless Elite).
    */
   weeklyArenasFounded: number;
+  /** PDF#5 §2 — "Win" mechanic. Elite users earn one ticket per completed Vibe-Check cook plan, redeemable in the weekly draw.
+   */
+  fineFeudTickets: number;
   createdAt: string;
 }
 
@@ -655,6 +658,66 @@ export interface DailyWinner {
   caption: string;
   voteCount: number;
   date: string;
+}
+
+export type VibeReportBucket =
+  | (typeof VibeReportBucket)[keyof typeof VibeReportBucket]
+  | null;
+
+export const VibeReportBucket = {
+  clear: "clear",
+  cloudy: "cloudy",
+  rain: "rain",
+  snow: "snow",
+  storm: "storm",
+  fog: "fog",
+} as const;
+
+/**
+ * PDF#5 §1 — Weather-aware vibe snapshot for a planned cook.
+ */
+export interface VibeReport {
+  /** False when the upstream weather API was unavailable. */
+  ok: boolean;
+  /** One-line conditions readout, e.g. "72°F high · 10% rain chance". */
+  summary: string;
+  /** Free-tier "what to cook" vibe based on the day's bucket. */
+  vibeOneLiner: string;
+  bucket: VibeReportBucket;
+  /** Vibe+ enhancement (substitution tip). Elite-only. */
+  eliteAdvice?: string | null;
+  /** Vibe+ "move it to a better day" suggestion. Elite-only. */
+  alternativeDateAdvice?: string | null;
+}
+
+export interface VibePlan {
+  id: number;
+  challengeId: number;
+  challengeTitle: string;
+  /** YYYY-MM-DD */
+  targetDate: string;
+  locationLabel: string;
+  report: VibeReport;
+  completedAt: string | null;
+  /** 1 if the cook completion already earned an Elite Ticket. */
+  ticketAwarded: number;
+  createdAt: string;
+}
+
+export interface CreateVibePlanBody {
+  /** YYYY-MM-DD, must be today or in the future. */
+  targetDate: string;
+  /**
+   * Free-text city, neighborhood, or area. Server geocodes via Open-Meteo.
+   * @minLength 2
+   * @maxLength 80
+   */
+  locationLabel: string;
+}
+
+export interface ListVibePlansResponse {
+  items: VibePlan[];
+  fineFeudTickets: number;
 }
 
 export type ListChallengesParams = {

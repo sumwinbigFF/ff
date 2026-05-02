@@ -80,6 +80,11 @@ export const GetMeResponse = zod.object({
     .describe(
       "Arenas this user has founded in the last 7 days. Used to enforce the free-tier weekly cap (1\/week unless Elite).\n",
     ),
+  fineFeudTickets: zod
+    .number()
+    .describe(
+      'PDF#5 §2 — \"Win\" mechanic. Elite users earn one ticket per completed Vibe-Check cook plan, redeemable in the weekly draw.\n',
+    ),
   createdAt: zod.coerce.date(),
 });
 
@@ -918,6 +923,169 @@ export const UnvoteBlurbResponse = zod
     createdAt: zod.coerce.date(),
   })
   .describe('PDF#4 §2 — 7-word \"Expert Blurb\" attached to a single Arena.');
+
+/**
+ * @summary Plan to cook this Arena's hack on a specific day with a vibe report
+ */
+export const UpsertVibePlanParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const upsertVibePlanBodyLocationLabelMin = 2;
+export const upsertVibePlanBodyLocationLabelMax = 80;
+
+export const UpsertVibePlanBody = zod.object({
+  targetDate: zod
+    .string()
+    .describe("YYYY-MM-DD, must be today or in the future."),
+  locationLabel: zod
+    .string()
+    .min(upsertVibePlanBodyLocationLabelMin)
+    .max(upsertVibePlanBodyLocationLabelMax)
+    .describe(
+      "Free-text city, neighborhood, or area. Server geocodes via Open-Meteo.",
+    ),
+});
+
+export const UpsertVibePlanResponse = zod.object({
+  id: zod.number(),
+  challengeId: zod.number(),
+  challengeTitle: zod.string(),
+  targetDate: zod.string().describe("YYYY-MM-DD"),
+  locationLabel: zod.string(),
+  report: zod
+    .object({
+      ok: zod
+        .boolean()
+        .describe("False when the upstream weather API was unavailable."),
+      summary: zod
+        .string()
+        .describe(
+          'One-line conditions readout, e.g. \"72°F high · 10% rain chance\".',
+        ),
+      vibeOneLiner: zod
+        .string()
+        .describe(
+          'Free-tier \"what to cook\" vibe based on the day\'s bucket.',
+        ),
+      bucket: zod
+        .enum(["clear", "cloudy", "rain", "snow", "storm", "fog"])
+        .nullable(),
+      eliteAdvice: zod
+        .string()
+        .nullish()
+        .describe("Vibe+ enhancement (substitution tip). Elite-only."),
+      alternativeDateAdvice: zod
+        .string()
+        .nullish()
+        .describe('Vibe+ \"move it to a better day\" suggestion. Elite-only.'),
+    })
+    .describe("PDF#5 §1 — Weather-aware vibe snapshot for a planned cook."),
+  completedAt: zod.coerce.date().nullable(),
+  ticketAwarded: zod
+    .number()
+    .describe("1 if the cook completion already earned an Elite Ticket."),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary All Vibe-Check cook plans for the current user (most recent first)
+ */
+export const ListMyVibePlansResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.number(),
+      challengeId: zod.number(),
+      challengeTitle: zod.string(),
+      targetDate: zod.string().describe("YYYY-MM-DD"),
+      locationLabel: zod.string(),
+      report: zod
+        .object({
+          ok: zod
+            .boolean()
+            .describe("False when the upstream weather API was unavailable."),
+          summary: zod
+            .string()
+            .describe(
+              'One-line conditions readout, e.g. \"72°F high · 10% rain chance\".',
+            ),
+          vibeOneLiner: zod
+            .string()
+            .describe(
+              'Free-tier \"what to cook\" vibe based on the day\'s bucket.',
+            ),
+          bucket: zod
+            .enum(["clear", "cloudy", "rain", "snow", "storm", "fog"])
+            .nullable(),
+          eliteAdvice: zod
+            .string()
+            .nullish()
+            .describe("Vibe+ enhancement (substitution tip). Elite-only."),
+          alternativeDateAdvice: zod
+            .string()
+            .nullish()
+            .describe(
+              'Vibe+ \"move it to a better day\" suggestion. Elite-only.',
+            ),
+        })
+        .describe("PDF#5 §1 — Weather-aware vibe snapshot for a planned cook."),
+      completedAt: zod.coerce.date().nullable(),
+      ticketAwarded: zod
+        .number()
+        .describe("1 if the cook completion already earned an Elite Ticket."),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  fineFeudTickets: zod.number(),
+});
+
+/**
+ * @summary Mark a planned cook as completed (Elite users earn a FineFeud Ticket)
+ */
+export const CompleteVibePlanParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CompleteVibePlanResponse = zod.object({
+  id: zod.number(),
+  challengeId: zod.number(),
+  challengeTitle: zod.string(),
+  targetDate: zod.string().describe("YYYY-MM-DD"),
+  locationLabel: zod.string(),
+  report: zod
+    .object({
+      ok: zod
+        .boolean()
+        .describe("False when the upstream weather API was unavailable."),
+      summary: zod
+        .string()
+        .describe(
+          'One-line conditions readout, e.g. \"72°F high · 10% rain chance\".',
+        ),
+      vibeOneLiner: zod
+        .string()
+        .describe(
+          'Free-tier \"what to cook\" vibe based on the day\'s bucket.',
+        ),
+      bucket: zod
+        .enum(["clear", "cloudy", "rain", "snow", "storm", "fog"])
+        .nullable(),
+      eliteAdvice: zod
+        .string()
+        .nullish()
+        .describe("Vibe+ enhancement (substitution tip). Elite-only."),
+      alternativeDateAdvice: zod
+        .string()
+        .nullish()
+        .describe('Vibe+ \"move it to a better day\" suggestion. Elite-only.'),
+    })
+    .describe("PDF#5 §1 — Weather-aware vibe snapshot for a planned cook."),
+  completedAt: zod.coerce.date().nullable(),
+  ticketAwarded: zod
+    .number()
+    .describe("1 if the cook completion already earned an Elite Ticket."),
+  createdAt: zod.coerce.date(),
+});
 
 /**
  * @summary Has the requester already submitted a survey for this Arena?

@@ -559,6 +559,71 @@ paths:
         "404":
           description: Blurb not found
 
+  /challenges/{id}/vibe-plan:
+    post:
+      operationId: upsertVibePlan
+      tags: [vibePlans]
+      summary: Plan to cook this Arena's hack on a specific day with a vibe report
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateVibePlanBody"
+      responses:
+        "200":
+          description: Plan created or updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VibePlan"
+        "400":
+          description: Invalid date or missing location
+        "404":
+          description: Challenge not found
+
+  /me/vibe-plans:
+    get:
+      operationId: listMyVibePlans
+      tags: [vibePlans]
+      summary: All Vibe-Check cook plans for the current user (most recent first)
+      responses:
+        "200":
+          description: Plans
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListVibePlansResponse"
+
+  /vibe-plans/{id}/complete:
+    post:
+      operationId: completeVibePlan
+      tags: [vibePlans]
+      summary: Mark a planned cook as completed (Elite users earn a FineFeud Ticket)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Plan marked complete (idempotent)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VibePlan"
+        "403":
+          description: Not your plan
+        "404":
+          description: Plan not found
+
   /challenges/{id}/survey:
     get:
       operationId: getArenaSurvey
@@ -682,6 +747,11 @@ components:
           description: >
             Arenas this user has founded in the last 7 days. Used to enforce the
             free-tier weekly cap (1/week unless Elite).
+        fineFeudTickets:
+          type: integer
+          description: >
+            PDF#5 §2 — "Win" mechanic. Elite users earn one ticket per
+            completed Vibe-Check cook plan, redeemable in the weekly draw.
         createdAt:
           type: string
           format: date-time
@@ -703,6 +773,7 @@ components:
         - nextTierRemaining
         - isElite
         - weeklyArenasFounded
+        - fineFeudTickets
         - createdAt
 
     Badge:
@@ -1583,3 +1654,99 @@ components:
         - caption
         - voteCount
         - date
+
+    VibeReport:
+      type: object
+      description: PDF#5 §1 — Weather-aware vibe snapshot for a planned cook.
+      properties:
+        ok:
+          type: boolean
+          description: False when the upstream weather API was unavailable.
+        summary:
+          type: string
+          description: One-line conditions readout, e.g. "72°F high · 10% rain chance".
+        vibeOneLiner:
+          type: string
+          description: Free-tier "what to cook" vibe based on the day's bucket.
+        bucket:
+          type: string
+          nullable: true
+          enum: [clear, cloudy, rain, snow, storm, fog]
+        eliteAdvice:
+          type: string
+          nullable: true
+          description: Vibe+ enhancement (substitution tip). Elite-only.
+        alternativeDateAdvice:
+          type: string
+          nullable: true
+          description: Vibe+ "move it to a better day" suggestion. Elite-only.
+      required:
+        - ok
+        - summary
+        - vibeOneLiner
+        - bucket
+
+    VibePlan:
+      type: object
+      properties:
+        id:
+          type: integer
+        challengeId:
+          type: integer
+        challengeTitle:
+          type: string
+        targetDate:
+          type: string
+          description: YYYY-MM-DD
+        locationLabel:
+          type: string
+        report:
+          $ref: "#/components/schemas/VibeReport"
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        ticketAwarded:
+          type: integer
+          description: 1 if the cook completion already earned an Elite Ticket.
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - challengeId
+        - challengeTitle
+        - targetDate
+        - locationLabel
+        - report
+        - completedAt
+        - ticketAwarded
+        - createdAt
+
+    CreateVibePlanBody:
+      type: object
+      properties:
+        targetDate:
+          type: string
+          description: YYYY-MM-DD, must be today or in the future.
+        locationLabel:
+          type: string
+          minLength: 2
+          maxLength: 80
+          description: Free-text city, neighborhood, or area. Server geocodes via Open-Meteo.
+      required:
+        - targetDate
+        - locationLabel
+
+    ListVibePlansResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/VibePlan"
+        fineFeudTickets:
+          type: integer
+      required:
+        - items
+        - fineFeudTickets

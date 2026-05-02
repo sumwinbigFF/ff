@@ -117,3 +117,39 @@ The project is structured as a pnpm monorepo using Node.js 24 and TypeScript 5.9
 - **TanStack Query**: Data fetching and caching library.
 - **shadcn/ui**: UI component library.
 - **Pino-http**: HTTP logger.
+## PDF#5 — Vibe-Check Scheduler
+
+Bridges "I saw this hack" → "I'm cooking it today". One-button surface
+on every Arena, one `/planner` dashboard, no clunk.
+
+- **Schema**: `vibe_plans` (UNIQUE user_id+challenge_id; stores
+  target_date, location, geocoded lat/lon, captured `weather_vibe_report`
+  jsonb, `completed_at`, `ticket_awarded` guard). `users.fine_feud_tickets`
+  monotonic counter.
+- **Weather**: `lib/weather.ts` uses Open-Meteo (keyless) — geocoding +
+  daily forecast → `VibeReport { summary, vibeOneLiner, bucket,
+  eliteAdvice?, alternativeDateAdvice? }`. Fails open: weather outage
+  still saves the plan with a placeholder report.
+- **API**:
+  - `POST /challenges/:id/vibe-plan` — upsert. Re-planning resets
+    `completed_at` but **never** `ticket_awarded` (prevents ticket
+    farming via re-plan + re-complete loops).
+  - `GET /me/vibe-plans` — list + `fineFeudTickets`.
+  - `POST /vibe-plans/:id/complete` — mark cooked. Elite users earn
+    +1 ticket on the first completion only (transactional, guarded by
+    the ticket_awarded counter).
+- **Date validation** uses a 1-day floor under UTC midnight to absorb
+  client/server timezone offset, so users behind UTC can still schedule
+  for their local "today".
+- **Frontend**:
+  - `PlanCookButton` popover on every challenge page (above
+    Community Wisdom). Date + city → server geocodes + builds report,
+    rendered inline. Non-Elite see the locked Vibe+ tease.
+  - `/planner` page — Cheers-style "Hey {firstName}" greeting,
+    persistent ticket counter, list of planned cooks with vibe report
+    and "Mark cooked" CTA.
+  - Navbar `/planner` link (calendar icon).
+  - Architect dashboard surfaces visual-only **Bagel ($5)** and
+    **Eclair ($10)** upsell tiles for non-Elite users — actual Stripe
+    wiring is deferred (CTAs marked "Coming soon").
+- i18n: planner/vibe/elite strings in EN + ES.

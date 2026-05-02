@@ -11,6 +11,7 @@ import referralsRouter from "./referrals";
 import offersRouter from "./offers";
 import feedRouter from "./feed";
 import blurbsRouter from "./blurbs";
+import vibePlansRouter from "./vibePlans";
 
 const router: IRouter = Router();
 
@@ -26,5 +27,6 @@ router.use(referralsRouter);
 router.use(offersRouter);
 router.use(feedRouter);
 router.use(blurbsRouter);
+router.use(vibePlansRouter);
 
 export default router;

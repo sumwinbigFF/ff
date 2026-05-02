@@ -1,7 +1,7 @@
 import { useGetMe, useGetMyReferrals } from "@workspace/api-client-react";
 import { ReferralImpact } from "@/components/referral-impact";
 import { OfferSlab } from "@/components/offer-slab";
-import { Sparkles, Lock, ChefHat } from "lucide-react";
+import { Sparkles, Lock, ChefHat, Coffee, Cake } from "lucide-react";
 import { useI18n, CATEGORY_KEYS } from "@/lib/i18n";
 
 // PDF#3 §3 — Architect Dashboard. Single page that surfaces everything an
@@ -42,6 +42,11 @@ export default function ArchitectDashboard() {
           <>
             <ReferralImpact data={referrals} meId={me.id} />
 
+            {/* PDF#5 §2 — Bagel/Eclair micro-upgrade hooks. Visual-only
+                until Stripe is wired; the copy + tile pattern is what
+                converts, per spec. */}
+            {!me.isElite && <BagelEclairTiles />}
+
             {/* PDF#4 §4 — Monthly Chef Badge surface (placeholder until
                 category leaderboards are wired). Renders all 6 categories
                 with a "stay tuned" line so the user understands what
@@ -74,6 +79,51 @@ export default function ArchitectDashboard() {
         )}
       </div>
     </div>
+  );
+}
+
+function BagelEclairTiles() {
+  const { t } = useI18n();
+  return (
+    <section
+      className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+      data-testid="bagel-eclair-tiles"
+    >
+      <div className="rounded-2xl border border-amber-500/40 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/20 dark:to-orange-950/20 p-4 space-y-2">
+        <div className="flex items-center gap-2">
+          <div className="w-9 h-9 rounded-xl bg-amber-500/20 flex items-center justify-center">
+            <Coffee className="w-4 h-4 text-amber-700" />
+          </div>
+          <h3 className="font-display font-semibold text-base">{t("elite.bagel.title")}</h3>
+        </div>
+        <p className="text-xs text-muted-foreground leading-snug">{t("elite.bagel.body")}</p>
+        <button
+          type="button"
+          disabled
+          className="w-full rounded-xl bg-amber-500/20 text-amber-700 text-xs font-semibold py-2 cursor-not-allowed"
+          data-testid="bagel-cta"
+        >
+          {t("elite.cta_soon")}
+        </button>
+      </div>
+      <div className="rounded-2xl border border-pink-500/40 bg-gradient-to-br from-pink-50 to-rose-50 dark:from-pink-950/20 dark:to-rose-950/20 p-4 space-y-2">
+        <div className="flex items-center gap-2">
+          <div className="w-9 h-9 rounded-xl bg-pink-500/20 flex items-center justify-center">
+            <Cake className="w-4 h-4 text-pink-700" />
+          </div>
+          <h3 className="font-display font-semibold text-base">{t("elite.eclair.title")}</h3>
+        </div>
+        <p className="text-xs text-muted-foreground leading-snug">{t("elite.eclair.body")}</p>
+        <button
+          type="button"
+          disabled
+          className="w-full rounded-xl bg-pink-500/20 text-pink-700 text-xs font-semibold py-2 cursor-not-allowed"
+          data-testid="eclair-cta"
+        >
+          {t("elite.cta_soon")}
+        </button>
+      </div>
+    </section>
   );
 }
 

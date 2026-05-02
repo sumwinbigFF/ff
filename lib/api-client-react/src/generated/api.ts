@@ -28,6 +28,7 @@ import type {
   CreateOfferBody,
   CreateSourceLinkBody,
   CreateSubmissionBody,
+  CreateVibePlanBody,
   DailyWinner,
   GetChallengeParams,
   GetFeedParams,
@@ -38,6 +39,7 @@ import type {
   ListBlurbsResponse,
   ListChallengesParams,
   ListOffersResponse,
+  ListVibePlansResponse,
   Offer,
   SourceLink,
   SourceLinkWithChallenge,
@@ -47,6 +49,7 @@ import type {
   UpdateOfferBody,
   User,
   UserLeaderboardEntry,
+  VibePlan,
   VoteResult,
 } from "./api.schemas";
 
@@ -2243,6 +2246,252 @@ export const useUnvoteBlurb = <
   TContext
 > => {
   return useMutation(getUnvoteBlurbMutationOptions(options));
+};
+
+/**
+ * @summary Plan to cook this Arena's hack on a specific day with a vibe report
+ */
+export const getUpsertVibePlanUrl = (id: number) => {
+  return `/api/challenges/${id}/vibe-plan`;
+};
+
+export const upsertVibePlan = async (
+  id: number,
+  createVibePlanBody: CreateVibePlanBody,
+  options?: RequestInit,
+): Promise<VibePlan> => {
+  return customFetch<VibePlan>(getUpsertVibePlanUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createVibePlanBody),
+  });
+};
+
+export const getUpsertVibePlanMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof upsertVibePlan>>,
+    TError,
+    { id: number; data: BodyType<CreateVibePlanBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof upsertVibePlan>>,
+  TError,
+  { id: number; data: BodyType<CreateVibePlanBody> },
+  TContext
+> => {
+  const mutationKey = ["upsertVibePlan"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof upsertVibePlan>>,
+    { id: number; data: BodyType<CreateVibePlanBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return upsertVibePlan(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpsertVibePlanMutationResult = NonNullable<
+  Awaited<ReturnType<typeof upsertVibePlan>>
+>;
+export type UpsertVibePlanMutationBody = BodyType<CreateVibePlanBody>;
+export type UpsertVibePlanMutationError = ErrorType<void>;
+
+/**
+ * @summary Plan to cook this Arena's hack on a specific day with a vibe report
+ */
+export const useUpsertVibePlan = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof upsertVibePlan>>,
+    TError,
+    { id: number; data: BodyType<CreateVibePlanBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof upsertVibePlan>>,
+  TError,
+  { id: number; data: BodyType<CreateVibePlanBody> },
+  TContext
+> => {
+  return useMutation(getUpsertVibePlanMutationOptions(options));
+};
+
+/**
+ * @summary All Vibe-Check cook plans for the current user (most recent first)
+ */
+export const getListMyVibePlansUrl = () => {
+  return `/api/me/vibe-plans`;
+};
+
+export const listMyVibePlans = async (
+  options?: RequestInit,
+): Promise<ListVibePlansResponse> => {
+  return customFetch<ListVibePlansResponse>(getListMyVibePlansUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListMyVibePlansQueryKey = () => {
+  return [`/api/me/vibe-plans`] as const;
+};
+
+export const getListMyVibePlansQueryOptions = <
+  TData = Awaited<ReturnType<typeof listMyVibePlans>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listMyVibePlans>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListMyVibePlansQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyVibePlans>>> = ({
+    signal,
+  }) => listMyVibePlans({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listMyVibePlans>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListMyVibePlansQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listMyVibePlans>>
+>;
+export type ListMyVibePlansQueryError = ErrorType<unknown>;
+
+/**
+ * @summary All Vibe-Check cook plans for the current user (most recent first)
+ */
+
+export function useListMyVibePlans<
+  TData = Awaited<ReturnType<typeof listMyVibePlans>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listMyVibePlans>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListMyVibePlansQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Mark a planned cook as completed (Elite users earn a FineFeud Ticket)
+ */
+export const getCompleteVibePlanUrl = (id: number) => {
+  return `/api/vibe-plans/${id}/complete`;
+};
+
+export const completeVibePlan = async (
+  id: number,
+  options?: RequestInit,
+): Promise<VibePlan> => {
+  return customFetch<VibePlan>(getCompleteVibePlanUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getCompleteVibePlanMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof completeVibePlan>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof completeVibePlan>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["completeVibePlan"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof completeVibePlan>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return completeVibePlan(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CompleteVibePlanMutationResult = NonNullable<
+  Awaited<ReturnType<typeof completeVibePlan>>
+>;
+
+export type CompleteVibePlanMutationError = ErrorType<void>;
+
+/**
+ * @summary Mark a planned cook as completed (Elite users earn a FineFeud Ticket)
+ */
+export const useCompleteVibePlan = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof completeVibePlan>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof completeVibePlan>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getCompleteVibePlanMutationOptions(options));
 };
 
 /**

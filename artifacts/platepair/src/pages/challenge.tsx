@@ -33,6 +33,7 @@ import { TeamView } from "@/components/team-view";
 import { SurveyCard } from "@/components/survey-card";
 import { OfferSlab } from "@/components/offer-slab";
 import { ExpertBlurbs } from "@/components/expert-blurbs";
+import { PlanCookButton } from "@/components/plan-cook-button";
 
 function platformIcon(p: string) {
   switch (p) {
@@ -625,6 +626,16 @@ export default function ChallengeDetail() {
             Arena is activated — hide them while pending. */}
         {livePhase !== "pending" && (
           <>
+        {/* PDF#5 §1 — "Plan this cook" CTA. Bridges discovery → action
+            without ever leaving the arena. We render a single button
+            that opens an inline vibe report; nothing else changes on
+            the page so this stays minimal. */}
+        {livePhase !== "closed" && (
+          <div className="flex items-center justify-end -mt-2">
+            <PlanCookButton challengeId={id} />
+          </div>
+        )}
+
         {/* PDF#4 §2 — Expert Blurbs ("Community Wisdom"). Mounted once
             cooking opens so the audience can react in 7-word hot-takes
             even before plates land. */}

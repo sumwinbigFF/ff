@@ -1,6 +1,7 @@
 import { Link, useLocation } from "wouter";
 import {
   Salad, Trophy, Award, Menu, Sparkles, Crown, LayoutDashboard, Flame, Globe,
+  CalendarClock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useGetMe } from "@workspace/api-client-react";
@@ -46,6 +47,9 @@ export function Navbar() {
           </Link>
           <Link href="/winners" className={navLinkClass("/winners")}>
             <Award className="w-4 h-4" /> {t("nav.winners")}
+          </Link>
+          <Link href="/planner" className={navLinkClass("/planner")} data-testid="nav-planner">
+            <CalendarClock className="w-4 h-4" /> {t("nav.planner")}
           </Link>
           {showArchitectLink && (
             <Link href="/architect" className={navLinkClass("/architect")} data-testid="nav-architect">

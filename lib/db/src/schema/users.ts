@@ -22,6 +22,11 @@ export const usersTable = pgTable("users", {
   proCreditsCents: integer("pro_credits_cents").notNull().default(0),
   masterArchitect: boolean("master_architect").notNull().default(false),
   referralCount: integer("referral_count").notNull().default(0),
+  // PDF#5 §2 — "Win" mechanic. Elite users who complete a planned Vibe
+  // cook earn one FineFeud Ticket toward the weekly grand prize draw.
+  // Counter is monotonic; spending tickets will decrement when we wire
+  // the draw. Free users always stay at 0.
+  fineFeudTickets: integer("fine_feud_tickets").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
