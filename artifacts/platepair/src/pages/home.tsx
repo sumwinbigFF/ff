@@ -187,6 +187,20 @@ export default function Home() {
     inputRef.current?.focus({ preventScroll: true });
   }, []);
 
+  // PDF#3 + user spec: feed-page "Battle this hack" CTA links here with
+  // ?prefill=<sourceUrl>. Pre-populate the input + auto-focus so the user
+  // is one click from spinning up their own Arena from the same hack.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const prefill = params.get("prefill");
+    if (prefill && /^https?:\/\//i.test(prefill)) {
+      setUrl(prefill);
+      // Defer focus a tick so the value lands first.
+      setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 0);
+    }
+  }, []);
+
   const createLink = useCreateSourceLink({
     mutation: {
       onSuccess: (resp) => {

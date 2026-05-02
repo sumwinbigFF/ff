@@ -11,6 +11,17 @@ export const usersTable = pgTable("users", {
   streakDays: integer("streak_days").notNull().default(0),
   lastSubmitDate: text("last_submit_date"),
   proArchitect: boolean("pro_architect").notNull().default(false),
+  // PDF#3 §2 — Tiered Architect Rewards.
+  // proUntil   : Tier 1+ — ts when the user's free Pro access expires.
+  // proCreditsCents: Tier 2 — accumulated $-credits to apply to Pro renewal.
+  // masterArchitect: Tier 3 — unlocks the Offer Slab.
+  // referralCount  : denormalized count of converted referrals (kept in sync
+  //                  by the same tx that inserts a referral row, so reads
+  //                  never have to rejoin the referrals table).
+  proUntil: timestamp("pro_until", { withTimezone: true }),
+  proCreditsCents: integer("pro_credits_cents").notNull().default(0),
+  masterArchitect: boolean("master_architect").notNull().default(false),
+  referralCount: integer("referral_count").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

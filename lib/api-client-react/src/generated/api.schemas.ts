@@ -9,6 +9,20 @@ export interface HealthStatus {
   status: string;
 }
 
+/**
+ * The tier the user is climbing toward, or null if at top.
+ * @nullable
+ */
+export type UserNextTier =
+  | (typeof UserNextTier)[keyof typeof UserNextTier]
+  | null;
+
+export const UserNextTier = {
+  pro_month: "pro_month",
+  credit_5: "credit_5",
+  master_architect: "master_architect",
+} as const;
+
 export interface Badge {
   id: string;
   name: string;
@@ -29,6 +43,24 @@ export interface User {
   /** Number of Arenas this user founded that have already closed. Drives the "Start your 2nd Arena" CTA (>=1) and Pro upsells (>=2).
    */
   foundedClosedCount: number;
+  /**
+   * Free FineFeud Pro access expiry (Tier 1+ reward).
+   * @nullable
+   */
+  proUntil: string | null;
+  /** Accumulated $-credits in cents (Tier 2 reward, $5 each). */
+  proCreditsCents: number;
+  /** True once the user has crossed Tier 3 (5+ referrals) — unlocks Offer Slab. */
+  masterArchitect: boolean;
+  /** Total converted referrals attributed to this user. */
+  referralCount: number;
+  /**
+   * The tier the user is climbing toward, or null if at top.
+   * @nullable
+   */
+  nextTier: UserNextTier;
+  /** How many more referrals to unlock the next tier (0 if at top). */
+  nextTierRemaining: number;
   createdAt: string;
 }
 
@@ -365,6 +397,178 @@ export interface SubmitArenaSurveyResponse {
   /** True if +50 was awarded on this call (false on idempotent re-submit). */
   awarded: boolean;
   pointsDelta: number;
+}
+
+export type ReferralImpactItemSource =
+  (typeof ReferralImpactItemSource)[keyof typeof ReferralImpactItemSource];
+
+export const ReferralImpactItemSource = {
+  arena_invite: "arena_invite",
+  feed_share: "feed_share",
+} as const;
+
+export interface ReferralImpactItem {
+  id: number;
+  /** @nullable */
+  arenaId: number | null;
+  /** @nullable */
+  arenaTitle: string | null;
+  source: ReferralImpactItemSource;
+  status: string;
+  createdAt: string;
+  referredUserId: string;
+  referredDisplayName: string;
+  refereePoints: number;
+  refereeSubmissionCount: number;
+  refereeWinCount: number;
+}
+
+/**
+ * @nullable
+ */
+export type GetMyReferralsResponseTotalsNextTier =
+  | (typeof GetMyReferralsResponseTotalsNextTier)[keyof typeof GetMyReferralsResponseTotalsNextTier]
+  | null;
+
+export const GetMyReferralsResponseTotalsNextTier = {
+  pro_month: "pro_month",
+  credit_5: "credit_5",
+  master_architect: "master_architect",
+} as const;
+
+export type GetMyReferralsResponseTotals = {
+  converted: number;
+  /** @nullable */
+  nextTier: GetMyReferralsResponseTotalsNextTier;
+  nextTierRemaining: number;
+  /** @nullable */
+  proUntil: string | null;
+  proCreditsCents: number;
+  masterArchitect: boolean;
+};
+
+export interface GetMyReferralsResponse {
+  items: ReferralImpactItem[];
+  totals: GetMyReferralsResponseTotals;
+}
+
+export interface ArchitectSummary {
+  userId: string;
+  displayName: string;
+  referralCount: number;
+  masterArchitect: boolean;
+  proArchitect: boolean;
+  arenasFounded: number;
+}
+
+export type OfferKind = (typeof OfferKind)[keyof typeof OfferKind];
+
+export const OfferKind = {
+  digital: "digital",
+  session: "session",
+} as const;
+
+export interface Offer {
+  id: number;
+  userId: string;
+  title: string;
+  description: string;
+  priceLabel: string;
+  actionUrl: string;
+  kind: OfferKind;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CreateOfferBodyKind =
+  (typeof CreateOfferBodyKind)[keyof typeof CreateOfferBodyKind];
+
+export const CreateOfferBodyKind = {
+  digital: "digital",
+  session: "session",
+} as const;
+
+export interface CreateOfferBody {
+  /**
+   * @minLength 1
+   * @maxLength 120
+   */
+  title: string;
+  /** @maxLength 1000 */
+  description?: string;
+  /** @maxLength 40 */
+  priceLabel?: string;
+  /** @maxLength 2000 */
+  actionUrl: string;
+  kind?: CreateOfferBodyKind;
+}
+
+export type UpdateOfferBodyKind =
+  (typeof UpdateOfferBodyKind)[keyof typeof UpdateOfferBodyKind];
+
+export const UpdateOfferBodyKind = {
+  digital: "digital",
+  session: "session",
+} as const;
+
+export interface UpdateOfferBody {
+  /**
+   * @minLength 1
+   * @maxLength 120
+   */
+  title?: string;
+  /** @maxLength 1000 */
+  description?: string;
+  /** @maxLength 40 */
+  priceLabel?: string;
+  /** @maxLength 2000 */
+  actionUrl?: string;
+  kind?: UpdateOfferBodyKind;
+  active?: boolean;
+}
+
+export interface GetOfferParams {
+  id: number;
+}
+
+export interface ListOffersParams {
+  userId: string;
+}
+
+export type ListOffersResponse = Offer[];
+
+export type FeedItemPhase = (typeof FeedItemPhase)[keyof typeof FeedItemPhase];
+
+export const FeedItemPhase = {
+  pending: "pending",
+  prep: "prep",
+  voting: "voting",
+  outcome: "outcome",
+  closed: "closed",
+} as const;
+
+export interface FeedItem {
+  sourceLinkId: number;
+  sourceUrl: string;
+  platform: string;
+  /** @nullable */
+  thumbnailUrl: string | null;
+  challengeId: number;
+  challengeTitle: string;
+  /** @nullable */
+  sponsorName: string | null;
+  /** @nullable */
+  founderId: string | null;
+  founderName: string;
+  voteCount: number;
+  submissionCount: number;
+  phase: FeedItemPhase;
+  createdAt: string;
+}
+
+export interface GetFeedResponse {
+  items: FeedItem[];
 }
 
 export interface DailyWinner {

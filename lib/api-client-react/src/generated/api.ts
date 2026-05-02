@@ -19,21 +19,28 @@ import type {
 import type {
   AcceptInviteBody,
   AcceptInviteResponse,
+  ArchitectSummary,
   ArenaSurveyState,
   ChallengeDetail,
   ChallengeWithStats,
+  CreateOfferBody,
   CreateSourceLinkBody,
   CreateSubmissionBody,
   DailyWinner,
   GetChallengeParams,
+  GetFeedResponse,
+  GetMyReferralsResponse,
   HealthStatus,
   LeaderboardEntry,
   ListChallengesParams,
+  ListOffersResponse,
+  Offer,
   SourceLink,
   SourceLinkWithChallenge,
   SubmissionWithVotes,
   SubmitArenaSurveyBody,
   SubmitArenaSurveyResponse,
+  UpdateOfferBody,
   User,
   UserLeaderboardEntry,
   VoteResult,
@@ -1297,6 +1304,581 @@ export const useToggleVote = <
 > => {
   return useMutation(getToggleVoteMutationOptions(options));
 };
+
+/**
+ * @summary Architect Dashboard — referral tree + tier state
+ */
+export const getGetMyReferralsUrl = () => {
+  return `/api/referrals/me`;
+};
+
+export const getMyReferrals = async (
+  options?: RequestInit,
+): Promise<GetMyReferralsResponse> => {
+  return customFetch<GetMyReferralsResponse>(getGetMyReferralsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMyReferralsQueryKey = () => {
+  return [`/api/referrals/me`] as const;
+};
+
+export const getGetMyReferralsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMyReferrals>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMyReferrals>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMyReferralsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyReferrals>>> = ({
+    signal,
+  }) => getMyReferrals({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMyReferrals>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMyReferralsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMyReferrals>>
+>;
+export type GetMyReferralsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Architect Dashboard — referral tree + tier state
+ */
+
+export function useGetMyReferrals<
+  TData = Awaited<ReturnType<typeof getMyReferrals>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMyReferrals>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMyReferralsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Lightweight public summary for an Architect (used on Arena pages)
+ */
+export const getGetArchitectSummaryUrl = (userId: string) => {
+  return `/api/architects/${userId}/summary`;
+};
+
+export const getArchitectSummary = async (
+  userId: string,
+  options?: RequestInit,
+): Promise<ArchitectSummary> => {
+  return customFetch<ArchitectSummary>(getGetArchitectSummaryUrl(userId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetArchitectSummaryQueryKey = (userId: string) => {
+  return [`/api/architects/${userId}/summary`] as const;
+};
+
+export const getGetArchitectSummaryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getArchitectSummary>>,
+  TError = ErrorType<void>,
+>(
+  userId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getArchitectSummary>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetArchitectSummaryQueryKey(userId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getArchitectSummary>>
+  > = ({ signal }) =>
+    getArchitectSummary(userId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!userId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getArchitectSummary>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetArchitectSummaryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getArchitectSummary>>
+>;
+export type GetArchitectSummaryQueryError = ErrorType<void>;
+
+/**
+ * @summary Lightweight public summary for an Architect (used on Arena pages)
+ */
+
+export function useGetArchitectSummary<
+  TData = Awaited<ReturnType<typeof getArchitectSummary>>,
+  TError = ErrorType<void>,
+>(
+  userId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getArchitectSummary>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetArchitectSummaryQueryOptions(userId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List active Offer Slab entries for an Architect (public)
+ */
+export const getListOffersUrl = (userId: string) => {
+  return `/api/architects/${userId}/offers`;
+};
+
+export const listOffers = async (
+  userId: string,
+  options?: RequestInit,
+): Promise<ListOffersResponse> => {
+  return customFetch<ListOffersResponse>(getListOffersUrl(userId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListOffersQueryKey = (userId: string) => {
+  return [`/api/architects/${userId}/offers`] as const;
+};
+
+export const getListOffersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listOffers>>,
+  TError = ErrorType<unknown>,
+>(
+  userId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listOffers>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListOffersQueryKey(userId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listOffers>>> = ({
+    signal,
+  }) => listOffers(userId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!userId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listOffers>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListOffersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listOffers>>
+>;
+export type ListOffersQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List active Offer Slab entries for an Architect (public)
+ */
+
+export function useListOffers<
+  TData = Awaited<ReturnType<typeof listOffers>>,
+  TError = ErrorType<unknown>,
+>(
+  userId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listOffers>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListOffersQueryOptions(userId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create an Offer Slab entry (Master Architects only)
+ */
+export const getCreateOfferUrl = () => {
+  return `/api/offers`;
+};
+
+export const createOffer = async (
+  createOfferBody: CreateOfferBody,
+  options?: RequestInit,
+): Promise<Offer> => {
+  return customFetch<Offer>(getCreateOfferUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createOfferBody),
+  });
+};
+
+export const getCreateOfferMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createOffer>>,
+    TError,
+    { data: BodyType<CreateOfferBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createOffer>>,
+  TError,
+  { data: BodyType<CreateOfferBody> },
+  TContext
+> => {
+  const mutationKey = ["createOffer"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createOffer>>,
+    { data: BodyType<CreateOfferBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createOffer(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateOfferMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createOffer>>
+>;
+export type CreateOfferMutationBody = BodyType<CreateOfferBody>;
+export type CreateOfferMutationError = ErrorType<void>;
+
+/**
+ * @summary Create an Offer Slab entry (Master Architects only)
+ */
+export const useCreateOffer = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createOffer>>,
+    TError,
+    { data: BodyType<CreateOfferBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createOffer>>,
+  TError,
+  { data: BodyType<CreateOfferBody> },
+  TContext
+> => {
+  return useMutation(getCreateOfferMutationOptions(options));
+};
+
+/**
+ * @summary Update one of your Offer Slab entries
+ */
+export const getUpdateOfferUrl = (id: number) => {
+  return `/api/offers/${id}`;
+};
+
+export const updateOffer = async (
+  id: number,
+  updateOfferBody: UpdateOfferBody,
+  options?: RequestInit,
+): Promise<Offer> => {
+  return customFetch<Offer>(getUpdateOfferUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateOfferBody),
+  });
+};
+
+export const getUpdateOfferMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateOffer>>,
+    TError,
+    { id: number; data: BodyType<UpdateOfferBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateOffer>>,
+  TError,
+  { id: number; data: BodyType<UpdateOfferBody> },
+  TContext
+> => {
+  const mutationKey = ["updateOffer"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateOffer>>,
+    { id: number; data: BodyType<UpdateOfferBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateOffer(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateOfferMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateOffer>>
+>;
+export type UpdateOfferMutationBody = BodyType<UpdateOfferBody>;
+export type UpdateOfferMutationError = ErrorType<void>;
+
+/**
+ * @summary Update one of your Offer Slab entries
+ */
+export const useUpdateOffer = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateOffer>>,
+    TError,
+    { id: number; data: BodyType<UpdateOfferBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateOffer>>,
+  TError,
+  { id: number; data: BodyType<UpdateOfferBody> },
+  TContext
+> => {
+  return useMutation(getUpdateOfferMutationOptions(options));
+};
+
+/**
+ * @summary Delete one of your Offer Slab entries
+ */
+export const getDeleteOfferUrl = (id: number) => {
+  return `/api/offers/${id}`;
+};
+
+export const deleteOffer = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteOfferUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteOfferMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteOffer>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteOffer>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteOffer"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteOffer>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteOffer(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteOfferMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteOffer>>
+>;
+
+export type DeleteOfferMutationError = ErrorType<void>;
+
+/**
+ * @summary Delete one of your Offer Slab entries
+ */
+export const useDeleteOffer = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteOffer>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteOffer>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteOfferMutationOptions(options));
+};
+
+/**
+ * @summary Food content scrolling — recent public Arenas
+ */
+export const getGetFeedUrl = () => {
+  return `/api/feed`;
+};
+
+export const getFeed = async (
+  options?: RequestInit,
+): Promise<GetFeedResponse> => {
+  return customFetch<GetFeedResponse>(getGetFeedUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetFeedQueryKey = () => {
+  return [`/api/feed`] as const;
+};
+
+export const getGetFeedQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFeed>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getFeed>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetFeedQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeed>>> = ({
+    signal,
+  }) => getFeed({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getFeed>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetFeedQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getFeed>>
+>;
+export type GetFeedQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Food content scrolling — recent public Arenas
+ */
+
+export function useGetFeed<
+  TData = Awaited<ReturnType<typeof getFeed>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getFeed>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetFeedQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Has the requester already submitted a survey for this Arena?

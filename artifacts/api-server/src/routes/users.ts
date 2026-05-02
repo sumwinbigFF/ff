@@ -28,6 +28,12 @@ router.get("/users/me", async (req, res): Promise<void> => {
       eq(challengesTable.status, "closed"),
     ));
 
+  // PDF#3 §3: feed the Smart-Reward CTA on the home tile + nav. We
+  // compute next-tier remaining inline so the home page doesn't need a
+  // second round-trip just to know if you're "1 rival away from a reward".
+  const { nextTierGap } = await import("../lib/referrals");
+  const tier = nextTierGap(user.referralCount);
+
   res.json(
     GetMeResponse.parse({
       id: user.id,
@@ -38,6 +44,12 @@ router.get("/users/me", async (req, res): Promise<void> => {
       streakDays: user.streakDays,
       proArchitect: user.proArchitect,
       foundedClosedCount: Number(foundedClosedCount) || 0,
+      proUntil: user.proUntil,
+      proCreditsCents: user.proCreditsCents,
+      masterArchitect: user.masterArchitect,
+      referralCount: user.referralCount,
+      nextTier: tier.nextTier,
+      nextTierRemaining: tier.remaining,
       badges: badges.map((b) => ({
         id: b.badgeId,
         name: b.badgeName,

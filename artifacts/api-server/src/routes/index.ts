@@ -7,6 +7,9 @@ import submissionsRouter from "./submissions";
 import votesRouter from "./votes";
 import invitesRouter from "./invites";
 import surveysRouter from "./surveys";
+import referralsRouter from "./referrals";
+import offersRouter from "./offers";
+import feedRouter from "./feed";
 
 const router: IRouter = Router();
 
@@ -18,5 +21,8 @@ router.use(submissionsRouter);
 router.use(votesRouter);
 router.use(invitesRouter);
 router.use(surveysRouter);
+router.use(referralsRouter);
+router.use(offersRouter);
+router.use(feedRouter);
 
 export default router;

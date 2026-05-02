@@ -17,6 +17,8 @@ import {
 import { TOTAL_MS, lifecycleDates, computePhase } from "../lib/lifecycle";
 import { setInviteCookie, canAccessChallenge } from "../lib/privateAccess";
 import { buildTriRole, fetchDisplayNames } from "../lib/challengeQueries";
+import { getReferralCookie } from "../middlewares/session";
+import { recordReferral } from "../lib/referrals";
 
 const router: IRouter = Router();
 
@@ -117,6 +119,30 @@ router.post("/source-links", async (req, res): Promise<void> => {
         .set({ points: sql`${usersTable.points} + 10` })
         .where(eq(usersTable.id, req.userId));
     }
+
+    // PDF#3 §1 — feed-share referral path. If a `ff_ref` cookie was pinned
+    // from a prior `?ref=<architect>` visit, the architect that referred
+    // this user gets credit the first time the user actually founds an
+    // Arena. Validated against `users` so a stale/forged cookie can never
+    // create a phantom referrer row (FK would also catch it, but failing
+    // softly is better UX than a 500).
+    const refArchitectId = getReferralCookie(req);
+    if (refArchitectId && refArchitectId !== req.userId) {
+      const [arch] = await tx
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.id, refArchitectId))
+        .limit(1);
+      if (arch) {
+        await recordReferral(tx, {
+          referrerUserId: arch.id,
+          referredUserId: req.userId,
+          arenaId: ch.id,
+          source: "feed_share",
+        });
+      }
+    }
+
     return { sourceLink: sl, challenge: ch };
   });
 

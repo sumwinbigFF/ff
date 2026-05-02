@@ -31,6 +31,7 @@ import { PhaseTimeline, type Phase } from "@/components/phase-timeline";
 import { NextActionsCard } from "@/components/next-actions-card";
 import { TeamView } from "@/components/team-view";
 import { SurveyCard } from "@/components/survey-card";
+import { OfferSlab } from "@/components/offer-slab";
 
 function platformIcon(p: string) {
   switch (p) {
@@ -588,6 +589,22 @@ export default function ChallengeDetail() {
           (challenge.triRole.isFounder || challenge.triRole.isPartner || challenge.triRole.isJudge) && (
             <SurveyCard challengeId={id} />
           )}
+
+        {/* PDF#3 §4 — Offer Slab. The founder's Hosted Menu rides on every
+            Arena they architect, turning each viewer into a potential
+            customer. Read-only for non-founders; the slab itself returns
+            null when there are no offers and the requester isn't editing. */}
+        {challenge.triRole.founderId && (
+          <OfferSlab
+            architectUserId={challenge.triRole.founderId}
+            // UI parity with server policy: only the founder AND only when
+            // they've reached Master Architect tier may edit the slab.
+            // Non-master founders see the public read-only view (which
+            // returns null when empty), so the dead "Add offer" surface
+            // never appears.
+            editable={isFounder && !!me?.masterArchitect}
+          />
+        )}
 
         {/* The duel/plates/leaderboard surfaces only make sense once the
             Arena is activated — hide them while pending. */}

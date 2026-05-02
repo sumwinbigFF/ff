@@ -50,8 +50,16 @@ function generateDisplayName(): string {
 }
 
 const COOKIE_NAME = "ff_uid";
+const REF_COOKIE_NAME = "ff_ref";
 const COOKIE_MAX_AGE = 1000 * 60 * 60 * 24 * 365;
+const REF_COOKIE_MAX_AGE = 1000 * 60 * 60 * 24 * 60; // 60d attribution window
 
+// PDF#3 §1 + §5: "Generate unique share URLs … include the Architect's
+// referral ID … recruitment must be a 1-tap action." Whenever a request
+// arrives with `?ref=<architectId>`, pin that architect into a long-lived
+// cookie so every later action by this anonymous session is attributed
+// back. We only set it when no prior cookie exists (first-touch wins) and
+// never if the ref points at the requester themselves.
 export async function sessionMiddleware(
   req: Request,
   res: Response,
@@ -84,5 +92,27 @@ export async function sessionMiddleware(
   }
 
   req.userId = userId;
+
+  const refQuery = typeof req.query.ref === "string" ? req.query.ref : null;
+  if (
+    refQuery &&
+    refQuery.length <= 200 &&
+    refQuery !== userId &&
+    !req.cookies?.[REF_COOKIE_NAME]
+  ) {
+    res.cookie(REF_COOKIE_NAME, refQuery, {
+      maxAge: REF_COOKIE_MAX_AGE,
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+    });
+  }
+
   next();
+}
+
+export function getReferralCookie(req: Request): string | null {
+  const v = req.cookies?.[REF_COOKIE_NAME];
+  return typeof v === "string" && v.length > 0 && v.length <= 200 ? v : null;
 }

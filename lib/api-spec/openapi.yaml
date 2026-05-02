@@ -22,6 +22,12 @@ tags:
     description: User session and stats
   - name: surveys
     description: Post-arena Architect surveys (data collection + +50 bonus)
+  - name: referrals
+    description: Recursive referral engine + tiered Architect rewards
+  - name: offers
+    description: Master Architect "Offer Slab" CMS (Hosted Menu)
+  - name: feed
+    description: Food content scrolling — discover surface for new Architects
 paths:
   /healthz:
     get:
@@ -318,6 +324,139 @@ paths:
         "404":
           description: Submission not found
 
+  /referrals/me:
+    get:
+      operationId: getMyReferrals
+      tags: [referrals]
+      summary: Architect Dashboard — referral tree + tier state
+      responses:
+        "200":
+          description: Referral list + totals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetMyReferralsResponse"
+
+  /architects/{userId}/summary:
+    get:
+      operationId: getArchitectSummary
+      tags: [referrals]
+      summary: Lightweight public summary for an Architect (used on Arena pages)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Architect summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArchitectSummary"
+        "404":
+          description: Architect not found
+
+  /architects/{userId}/offers:
+    get:
+      operationId: listOffers
+      tags: [offers]
+      summary: List active Offer Slab entries for an Architect (public)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Offers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListOffersResponse"
+
+  /offers:
+    post:
+      operationId: createOffer
+      tags: [offers]
+      summary: Create an Offer Slab entry (Master Architects only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOfferBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Offer"
+        "403":
+          description: Not a Master Architect
+
+  /offers/{id}:
+    patch:
+      operationId: updateOffer
+      tags: [offers]
+      summary: Update one of your Offer Slab entries
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOfferBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Offer"
+        "403":
+          description: Not your offer
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteOffer
+      tags: [offers]
+      summary: Delete one of your Offer Slab entries
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          description: Not your offer
+        "404":
+          description: Not found
+
+  /feed:
+    get:
+      operationId: getFeed
+      tags: [feed]
+      summary: Food content scrolling — recent public Arenas
+      responses:
+        "200":
+          description: Feed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetFeedResponse"
+
   /challenges/{id}/survey:
     get:
       operationId: getArenaSurvey
@@ -410,6 +549,26 @@ components:
           description: >
             Number of Arenas this user founded that have already closed.
             Drives the "Start your 2nd Arena" CTA (>=1) and Pro upsells (>=2).
+        proUntil:
+          type: ["string", "null"]
+          format: date-time
+          description: Free FineFeud Pro access expiry (Tier 1+ reward).
+        proCreditsCents:
+          type: integer
+          description: Accumulated $-credits in cents (Tier 2 reward, $5 each).
+        masterArchitect:
+          type: boolean
+          description: True once the user has crossed Tier 3 (5+ referrals) — unlocks Offer Slab.
+        referralCount:
+          type: integer
+          description: Total converted referrals attributed to this user.
+        nextTier:
+          type: ["string", "null"]
+          enum: [pro_month, credit_5, master_architect, null]
+          description: The tier the user is climbing toward, or null if at top.
+        nextTierRemaining:
+          type: integer
+          description: How many more referrals to unlock the next tier (0 if at top).
         createdAt:
           type: string
           format: date-time
@@ -423,6 +582,12 @@ components:
         - streakDays
         - proArchitect
         - foundedClosedCount
+        - proUntil
+        - proCreditsCents
+        - masterArchitect
+        - referralCount
+        - nextTier
+        - nextTierRemaining
         - createdAt
 
     Badge:
@@ -898,6 +1063,266 @@ components:
         - submitted
         - awarded
         - pointsDelta
+
+    ReferralImpactItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        arenaId:
+          type: ["integer", "null"]
+        arenaTitle:
+          type: ["string", "null"]
+        source:
+          type: string
+          enum: [arena_invite, feed_share]
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        referredUserId:
+          type: string
+        referredDisplayName:
+          type: string
+        refereePoints:
+          type: integer
+        refereeSubmissionCount:
+          type: integer
+        refereeWinCount:
+          type: integer
+      required:
+        - id
+        - arenaId
+        - arenaTitle
+        - source
+        - status
+        - createdAt
+        - referredUserId
+        - referredDisplayName
+        - refereePoints
+        - refereeSubmissionCount
+        - refereeWinCount
+
+    GetMyReferralsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReferralImpactItem"
+        totals:
+          type: object
+          properties:
+            converted:
+              type: integer
+            nextTier:
+              type: ["string", "null"]
+              enum: [pro_month, credit_5, master_architect, null]
+            nextTierRemaining:
+              type: integer
+            proUntil:
+              type: ["string", "null"]
+              format: date-time
+            proCreditsCents:
+              type: integer
+            masterArchitect:
+              type: boolean
+          required:
+            - converted
+            - nextTier
+            - nextTierRemaining
+            - proUntil
+            - proCreditsCents
+            - masterArchitect
+      required:
+        - items
+        - totals
+
+    ArchitectSummary:
+      type: object
+      properties:
+        userId:
+          type: string
+        displayName:
+          type: string
+        referralCount:
+          type: integer
+        masterArchitect:
+          type: boolean
+        proArchitect:
+          type: boolean
+        arenasFounded:
+          type: integer
+      required:
+        - userId
+        - displayName
+        - referralCount
+        - masterArchitect
+        - proArchitect
+        - arenasFounded
+
+    Offer:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        priceLabel:
+          type: string
+        actionUrl:
+          type: string
+        kind:
+          type: string
+          enum: [digital, session]
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - title
+        - description
+        - priceLabel
+        - actionUrl
+        - kind
+        - active
+        - createdAt
+        - updatedAt
+
+    CreateOfferBody:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 1000
+        priceLabel:
+          type: string
+          maxLength: 40
+        actionUrl:
+          type: string
+          format: uri
+          maxLength: 2000
+        kind:
+          type: string
+          enum: [digital, session]
+      required:
+        - title
+        - actionUrl
+
+    UpdateOfferBody:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 1000
+        priceLabel:
+          type: string
+          maxLength: 40
+        actionUrl:
+          type: string
+          format: uri
+          maxLength: 2000
+        kind:
+          type: string
+          enum: [digital, session]
+        active:
+          type: boolean
+
+    GetOfferParams:
+      type: object
+      properties:
+        id:
+          type: integer
+      required:
+        - id
+
+    ListOffersParams:
+      type: object
+      properties:
+        userId:
+          type: string
+      required:
+        - userId
+
+    ListOffersResponse:
+      type: array
+      items:
+        $ref: "#/components/schemas/Offer"
+
+    FeedItem:
+      type: object
+      properties:
+        sourceLinkId:
+          type: integer
+        sourceUrl:
+          type: string
+        platform:
+          type: string
+        thumbnailUrl:
+          type: ["string", "null"]
+        challengeId:
+          type: integer
+        challengeTitle:
+          type: string
+        sponsorName:
+          type: ["string", "null"]
+        founderId:
+          type: ["string", "null"]
+        founderName:
+          type: string
+        voteCount:
+          type: integer
+        submissionCount:
+          type: integer
+        phase:
+          type: string
+          enum: [pending, prep, voting, outcome, closed]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - sourceLinkId
+        - sourceUrl
+        - platform
+        - thumbnailUrl
+        - challengeId
+        - challengeTitle
+        - sponsorName
+        - founderId
+        - founderName
+        - voteCount
+        - submissionCount
+        - phase
+        - createdAt
+
+    GetFeedResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedItem"
+      required:
+        - items
 
     DailyWinner:
       type: object

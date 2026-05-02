@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { AcceptInviteBody, AcceptInviteResponse } from "@workspace/api-zod";
 import { setInviteCookie, getMyRole } from "../lib/privateAccess";
 import { TOTAL_MS } from "../lib/lifecycle";
+import { recordReferral } from "../lib/referrals";
 
 const router: IRouter = Router();
 
@@ -113,6 +114,20 @@ router.post("/invites/:token/accept", async (req, res): Promise<void> => {
           .where(eq(usersTable.id, current.founderId));
       }
       triRoleNowComplete = true;
+    }
+
+    // PDF#3 §1 — Recursive Referral Engine. Whenever an invite acceptance
+    // pulls a NEW user into the founder's Arena (different identity, didn't
+    // already hold a slot), record it as a converted referral. The unique
+    // (referrer, referred) index guarantees a given pair only ever counts
+    // once — even if the same friend joins multiple Arenas you founded.
+    if (slotFilled && current.founderId && current.founderId !== req.userId) {
+      await recordReferral(tx, {
+        referrerUserId: current.founderId,
+        referredUserId: req.userId,
+        arenaId: challenge.id,
+        source: "arena_invite",
+      });
     }
 
     return { kind: "ok" as const, challengeId: challenge.id, role, slotFilled, triRoleNowComplete };

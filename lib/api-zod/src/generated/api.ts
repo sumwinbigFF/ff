@@ -43,6 +43,33 @@ export const GetMeResponse = zod.object({
     .describe(
       'Number of Arenas this user founded that have already closed. Drives the \"Start your 2nd Arena\" CTA (>=1) and Pro upsells (>=2).\n',
     ),
+  proUntil: zod.coerce
+    .date()
+    .nullable()
+    .describe("Free FineFeud Pro access expiry (Tier 1+ reward)."),
+  proCreditsCents: zod
+    .number()
+    .describe("Accumulated $-credits in cents (Tier 2 reward, $5 each)."),
+  masterArchitect: zod
+    .boolean()
+    .describe(
+      "True once the user has crossed Tier 3 (5+ referrals) — unlocks Offer Slab.",
+    ),
+  referralCount: zod
+    .number()
+    .describe("Total converted referrals attributed to this user."),
+  nextTier: zod
+    .union([
+      zod.literal("pro_month"),
+      zod.literal("credit_5"),
+      zod.literal("master_architect"),
+      zod.literal(null),
+    ])
+    .nullable()
+    .describe("The tier the user is climbing toward, or null if at top."),
+  nextTierRemaining: zod
+    .number()
+    .describe("How many more referrals to unlock the next tier (0 if at top)."),
   createdAt: zod.coerce.date(),
 });
 
@@ -506,6 +533,165 @@ export const ToggleVoteParams = zod.object({
 export const ToggleVoteResponse = zod.object({
   voted: zod.boolean(),
   voteCount: zod.number(),
+});
+
+/**
+ * @summary Architect Dashboard — referral tree + tier state
+ */
+export const GetMyReferralsResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.number(),
+      arenaId: zod.number().nullable(),
+      arenaTitle: zod.string().nullable(),
+      source: zod.enum(["arena_invite", "feed_share"]),
+      status: zod.string(),
+      createdAt: zod.coerce.date(),
+      referredUserId: zod.string(),
+      referredDisplayName: zod.string(),
+      refereePoints: zod.number(),
+      refereeSubmissionCount: zod.number(),
+      refereeWinCount: zod.number(),
+    }),
+  ),
+  totals: zod.object({
+    converted: zod.number(),
+    nextTier: zod
+      .union([
+        zod.literal("pro_month"),
+        zod.literal("credit_5"),
+        zod.literal("master_architect"),
+        zod.literal(null),
+      ])
+      .nullable(),
+    nextTierRemaining: zod.number(),
+    proUntil: zod.coerce.date().nullable(),
+    proCreditsCents: zod.number(),
+    masterArchitect: zod.boolean(),
+  }),
+});
+
+/**
+ * @summary Lightweight public summary for an Architect (used on Arena pages)
+ */
+export const GetArchitectSummaryParams = zod.object({
+  userId: zod.coerce.string(),
+});
+
+export const GetArchitectSummaryResponse = zod.object({
+  userId: zod.string(),
+  displayName: zod.string(),
+  referralCount: zod.number(),
+  masterArchitect: zod.boolean(),
+  proArchitect: zod.boolean(),
+  arenasFounded: zod.number(),
+});
+
+/**
+ * @summary List active Offer Slab entries for an Architect (public)
+ */
+export const ListOffersParams = zod.object({
+  userId: zod.coerce.string(),
+});
+
+export const ListOffersResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.string(),
+  title: zod.string(),
+  description: zod.string(),
+  priceLabel: zod.string(),
+  actionUrl: zod.string(),
+  kind: zod.enum(["digital", "session"]),
+  active: zod.boolean(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+export const ListOffersResponse = zod.array(ListOffersResponseItem);
+
+/**
+ * @summary Create an Offer Slab entry (Master Architects only)
+ */
+export const createOfferBodyTitleMax = 120;
+
+export const createOfferBodyDescriptionMax = 1000;
+
+export const createOfferBodyPriceLabelMax = 40;
+
+export const createOfferBodyActionUrlMax = 2000;
+
+export const CreateOfferBody = zod.object({
+  title: zod.string().min(1).max(createOfferBodyTitleMax),
+  description: zod.string().max(createOfferBodyDescriptionMax).optional(),
+  priceLabel: zod.string().max(createOfferBodyPriceLabelMax).optional(),
+  actionUrl: zod.string().url().max(createOfferBodyActionUrlMax),
+  kind: zod.enum(["digital", "session"]).optional(),
+});
+
+/**
+ * @summary Update one of your Offer Slab entries
+ */
+export const UpdateOfferParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const updateOfferBodyTitleMax = 120;
+
+export const updateOfferBodyDescriptionMax = 1000;
+
+export const updateOfferBodyPriceLabelMax = 40;
+
+export const updateOfferBodyActionUrlMax = 2000;
+
+export const UpdateOfferBody = zod.object({
+  title: zod.string().min(1).max(updateOfferBodyTitleMax).optional(),
+  description: zod.string().max(updateOfferBodyDescriptionMax).optional(),
+  priceLabel: zod.string().max(updateOfferBodyPriceLabelMax).optional(),
+  actionUrl: zod.string().url().max(updateOfferBodyActionUrlMax).optional(),
+  kind: zod.enum(["digital", "session"]).optional(),
+  active: zod.boolean().optional(),
+});
+
+export const UpdateOfferResponse = zod.object({
+  id: zod.number(),
+  userId: zod.string(),
+  title: zod.string(),
+  description: zod.string(),
+  priceLabel: zod.string(),
+  actionUrl: zod.string(),
+  kind: zod.enum(["digital", "session"]),
+  active: zod.boolean(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete one of your Offer Slab entries
+ */
+export const DeleteOfferParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Food content scrolling — recent public Arenas
+ */
+export const GetFeedResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      sourceLinkId: zod.number(),
+      sourceUrl: zod.string(),
+      platform: zod.string(),
+      thumbnailUrl: zod.string().nullable(),
+      challengeId: zod.number(),
+      challengeTitle: zod.string(),
+      sponsorName: zod.string().nullable(),
+      founderId: zod.string().nullable(),
+      founderName: zod.string(),
+      voteCount: zod.number(),
+      submissionCount: zod.number(),
+      phase: zod.enum(["pending", "prep", "voting", "outcome", "closed"]),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
 });
 
 /**
