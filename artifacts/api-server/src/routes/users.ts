@@ -1,0 +1,57 @@
+import { Router, type IRouter } from "express";
+import { db, usersTable, userBadgesTable, submissionsTable, votesTable } from "@workspace/db";
+import { eq, sql, desc } from "drizzle-orm";
+import { GetMeResponse, GetUserLeaderboardResponse } from "@workspace/api-zod";
+
+const router: IRouter = Router();
+
+router.get("/users/me", async (req, res): Promise<void> => {
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.userId)).limit(1);
+  if (!user) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+  const badges = await db
+    .select()
+    .from(userBadgesTable)
+    .where(eq(userBadgesTable.userId, req.userId))
+    .orderBy(desc(userBadgesTable.earnedAt));
+
+  res.json(
+    GetMeResponse.parse({
+      id: user.id,
+      displayName: user.displayName,
+      points: user.points,
+      submissionCount: user.submissionCount,
+      winCount: user.winCount,
+      streakDays: user.streakDays,
+      badges: badges.map((b) => ({
+        id: b.badgeId,
+        name: b.badgeName,
+        description: b.badgeDescription,
+        earnedAt: b.earnedAt,
+      })),
+      createdAt: user.createdAt,
+    }),
+  );
+});
+
+router.get("/users/leaderboard", async (_req, res): Promise<void> => {
+  const rows = await db
+    .select()
+    .from(usersTable)
+    .orderBy(desc(usersTable.points), desc(usersTable.winCount))
+    .limit(20);
+
+  const data = rows.map((u, i) => ({
+    rank: i + 1,
+    userId: u.id,
+    displayName: u.displayName,
+    points: u.points,
+    winCount: u.winCount,
+    submissionCount: u.submissionCount,
+  }));
+  res.json(GetUserLeaderboardResponse.parse(data));
+});
+
+export default router;

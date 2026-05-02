@@ -1,0 +1,68 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "7P0ruze95SVdMMBFtAWvc"
+uri = "file://attached_assets/generated_images/generated_image.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "FCzEsNBF8czcvPJZH6WEH"
+uri = "file://artifacts/platepair/public/seed/plate-1.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "eFXECDhJlEePsELUgESwb"
+uri = "file://artifacts/platepair/public/seed/plate-2.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "mtnfIVvuE52XImYUy4Jl4"
+uri = "file://artifacts/platepair/public/seed/plate-3.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "gmxS_-dSBq03gbLhq2Dzc"
+uri = "file://artifacts/platepair/public/seed/plate-4.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "FH30IV87Sgzz6LsZM4yS4"
+uri = "file://artifacts/platepair/public/seed/plate-5.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "1lx2mzf5VEApdwUuOGhJ2"
+uri = "file://artifacts/platepair/public/seed/plate-6.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "BspTgXpwL9ULet7e5nqTT"
+uri = "file://artifacts/platepair/public/seed/plate-7.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "oey8Q3XUmfHT1tts7W8mt"
+uri = "file://artifacts/platepair/public/seed/plate-8.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "dQa37GDM6BVUrWgvEZ2Tk"
+uri = "file://artifacts/platepair/public/seed/plate-9.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "SGkiIAXxrmd3nJKhyoJkE"
+uri = "file://artifacts/platepair/public/seed/plate-10.png"
+type = "image"
+title = "generated_image"

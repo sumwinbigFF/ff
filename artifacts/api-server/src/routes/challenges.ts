@@ -1,0 +1,138 @@
+import { Router, type IRouter } from "express";
+import { db, challengesTable, sourceLinksTable } from "@workspace/db";
+import { eq, sql } from "drizzle-orm";
+import {
+  ListChallengesQueryParams,
+  ListChallengesResponse,
+  ListActiveChallengesResponse,
+  GetChallengeParams,
+  GetChallengeResponse,
+  GetChallengeLeaderboardParams,
+  GetChallengeLeaderboardResponse,
+  GetDailyWinnersResponse,
+} from "@workspace/api-zod";
+import {
+  getChallengesWithStats,
+  getSubmissionsWithVotes,
+  getChallengeLeaderboard,
+  refreshChallengeStatuses,
+} from "../lib/challengeQueries";
+
+const router: IRouter = Router();
+
+router.get("/challenges", async (req, res): Promise<void> => {
+  const parsed = ListChallengesQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const status = parsed.data.status;
+  const filter = status === "active" || status === "closed" ? status : undefined;
+  const data = await getChallengesWithStats(filter);
+  res.json(ListChallengesResponse.parse(data));
+});
+
+router.get("/challenges/active", async (_req, res): Promise<void> => {
+  const data = await getChallengesWithStats("active");
+  res.json(ListActiveChallengesResponse.parse(data));
+});
+
+router.get("/challenges/daily-winners", async (_req, res): Promise<void> => {
+  await refreshChallengeStatuses();
+
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+
+  const challenges = await db
+    .select()
+    .from(challengesTable)
+    .where(sql`${challengesTable.createdAt} >= ${todayStart}`);
+
+  const winners = [];
+  for (const ch of challenges) {
+    const lb = await getChallengeLeaderboard(ch.id);
+    if (lb.length > 0) {
+      const top = lb[0];
+      winners.push({
+        challengeId: ch.id,
+        challengeTitle: ch.title,
+        submissionId: top.submissionId,
+        userId: top.userId,
+        displayName: top.displayName,
+        mediaUrl: top.mediaUrl,
+        caption: top.caption,
+        voteCount: top.voteCount,
+        date: todayStart.toISOString().slice(0, 10),
+      });
+    }
+  }
+
+  winners.sort((a, b) => b.voteCount - a.voteCount);
+  res.json(GetDailyWinnersResponse.parse(winners));
+});
+
+router.get("/challenges/:id/leaderboard", async (req, res): Promise<void> => {
+  const params = GetChallengeLeaderboardParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const data = await getChallengeLeaderboard(params.data.id);
+  res.json(GetChallengeLeaderboardResponse.parse(data));
+});
+
+router.get("/challenges/:id", async (req, res): Promise<void> => {
+  const params = GetChallengeParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  await refreshChallengeStatuses();
+
+  const [row] = await db
+    .select()
+    .from(challengesTable)
+    .innerJoin(sourceLinksTable, eq(sourceLinksTable.id, challengesTable.sourceLinkId))
+    .where(eq(challengesTable.id, params.data.id))
+    .limit(1);
+
+  if (!row) {
+    res.status(404).json({ error: "Challenge not found" });
+    return;
+  }
+
+  const submissions = await getSubmissionsWithVotes(params.data.id, req.userId);
+  const leaderboard = await getChallengeLeaderboard(params.data.id);
+  const submissionCount = submissions.length;
+  const voteCount = submissions.reduce((sum, s) => sum + s.voteCount, 0);
+
+  res.json(
+    GetChallengeResponse.parse({
+      id: row.challenges.id,
+      sourceLinkId: row.challenges.sourceLinkId,
+      title: row.challenges.title,
+      prompt: row.challenges.prompt,
+      startAt: row.challenges.startAt,
+      endAt: row.challenges.endAt,
+      status: row.challenges.status,
+      sponsorName: row.challenges.sponsorName,
+      sponsorUrl: row.challenges.sponsorUrl,
+      submissionCount,
+      voteCount,
+      sourceLink: {
+        id: row.source_links.id,
+        url: row.source_links.url,
+        platform: row.source_links.platform,
+        title: row.source_links.title,
+        category: row.source_links.category,
+        thumbnailUrl: row.source_links.thumbnailUrl,
+        createdAt: row.source_links.createdAt,
+      },
+      submissions,
+      leaderboard,
+      createdAt: row.challenges.createdAt,
+    }),
+  );
+});
+
+export default router;
