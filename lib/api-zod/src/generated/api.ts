@@ -107,6 +107,7 @@ export const ListChallengesResponseItem = zod.object({
   status: zod.enum(["active", "closed"]),
   sponsorName: zod.string().nullable(),
   sponsorUrl: zod.string().nullable(),
+  coverImage: zod.string().nullable(),
   submissionCount: zod.number(),
   voteCount: zod.number(),
   sourceLink: zod.object({
@@ -135,6 +136,7 @@ export const ListActiveChallengesResponseItem = zod.object({
   status: zod.enum(["active", "closed"]),
   sponsorName: zod.string().nullable(),
   sponsorUrl: zod.string().nullable(),
+  coverImage: zod.string().nullable(),
   submissionCount: zod.number(),
   voteCount: zod.number(),
   sourceLink: zod.object({
@@ -185,6 +187,7 @@ export const GetChallengeResponse = zod.object({
   status: zod.enum(["active", "closed"]),
   sponsorName: zod.string().nullable(),
   sponsorUrl: zod.string().nullable(),
+  coverImage: zod.string().nullable(),
   submissionCount: zod.number(),
   voteCount: zod.number(),
   sourceLink: zod.object({

@@ -37,17 +37,36 @@ export async function getChallengesWithStats(filter?: "active" | "closed") {
     .groupBy(submissionsTable.challengeId)
     .as("vote_counts");
 
+  // Cover image = the most-voted (then most-recent) submission's mediaUrl per challenge.
+  const coverImages = db
+    .select({
+      challengeId: submissionsTable.challengeId,
+      mediaUrl: sql<string>`(
+        SELECT s.media_url FROM submissions s
+        LEFT JOIN votes v ON v.submission_id = s.id
+        WHERE s.challenge_id = ${submissionsTable.challengeId}
+        GROUP BY s.id
+        ORDER BY COUNT(v.id) DESC, s.created_at DESC
+        LIMIT 1
+      )`.as("cover_image"),
+    })
+    .from(submissionsTable)
+    .groupBy(submissionsTable.challengeId)
+    .as("cover_images");
+
   let query = db
     .select({
       challenge: challengesTable,
       sourceLink: sourceLinksTable,
       submissionCount: sql<number>`COALESCE(${submissionCounts.count}, 0)`,
       voteCount: sql<number>`COALESCE(${voteCounts.count}, 0)`,
+      coverImage: coverImages.mediaUrl,
     })
     .from(challengesTable)
     .innerJoin(sourceLinksTable, eq(sourceLinksTable.id, challengesTable.sourceLinkId))
     .leftJoin(submissionCounts, eq(submissionCounts.challengeId, challengesTable.id))
     .leftJoin(voteCounts, eq(voteCounts.challengeId, challengesTable.id))
+    .leftJoin(coverImages, eq(coverImages.challengeId, challengesTable.id))
     .$dynamic();
 
   if (filter) {
@@ -66,6 +85,7 @@ export async function getChallengesWithStats(filter?: "active" | "closed") {
     status: r.challenge.status,
     sponsorName: r.challenge.sponsorName,
     sponsorUrl: r.challenge.sponsorUrl,
+    coverImage: r.coverImage ?? r.sourceLink.thumbnailUrl ?? null,
     submissionCount: Number(r.submissionCount) || 0,
     voteCount: Number(r.voteCount) || 0,
     sourceLink: {

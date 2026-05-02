@@ -437,6 +437,8 @@ components:
           type: ["string", "null"]
         sponsorUrl:
           type: ["string", "null"]
+        coverImage:
+          type: ["string", "null"]
         submissionCount:
           type: integer
         voteCount:
@@ -456,6 +458,7 @@ components:
         - status
         - sponsorName
         - sponsorUrl
+        - coverImage
         - submissionCount
         - voteCount
         - sourceLink
@@ -485,6 +488,8 @@ components:
           type: ["string", "null"]
         sponsorUrl:
           type: ["string", "null"]
+        coverImage:
+          type: ["string", "null"]
         submissionCount:
           type: integer
         voteCount:
@@ -512,6 +517,7 @@ components:
         - status
         - sponsorName
         - sponsorUrl
+        - coverImage
         - submissionCount
         - voteCount
         - sourceLink

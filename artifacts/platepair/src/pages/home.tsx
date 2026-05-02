@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Flame, Heart, Send, Plus, ChefHat, Link as LinkIcon,
   Music2, Instagram, Youtube, Globe, ArrowRight, Users,
+  ClipboardPaste, UtensilsCrossed, Camera, Trophy, Sparkles,
 } from "lucide-react";
 
 function platformIcon(platform: string) {
@@ -35,16 +36,28 @@ function ChallengeCard({ c }: { c: ChallengeWithStats }) {
     <Link href={`/challenges/${c.id}`}>
       <Card className="group cursor-pointer overflow-hidden border-2 hover:border-primary transition-all hover:shadow-xl hover:-translate-y-1 duration-200 h-full flex flex-col">
         <div className="relative bg-gradient-to-br from-primary/10 via-accent/10 to-primary/5 aspect-[16/9] flex items-center justify-center overflow-hidden">
-          {c.sourceLink.thumbnailUrl ? (
-            <img src={c.sourceLink.thumbnailUrl} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+          {c.coverImage ? (
+            <img src={c.coverImage} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
           ) : (
-            <ChefHat className="w-20 h-20 text-primary/30" />
+            <div className="flex flex-col items-center gap-2 text-primary/40">
+              <ChefHat className="w-16 h-16" />
+              <span className="text-[10px] font-bold uppercase tracking-widest">Awaiting first plate</span>
+            </div>
           )}
-          <div className="absolute top-3 left-3">
+          {c.coverImage && (
+            <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/60 to-transparent pointer-events-none" />
+          )}
+          <div className="absolute top-3 left-3 flex items-center gap-2">
             <Badge variant="secondary" className="gap-1 backdrop-blur bg-background/80 uppercase font-bold tracking-wider text-[10px]">
               {platformIcon(c.sourceLink.platform)}
               {c.sourceLink.platform}
             </Badge>
+            {c.sponsorName && (
+              <Badge className="gap-1 bg-accent text-accent-foreground uppercase font-bold tracking-wider text-[10px]">
+                <Sparkles className="w-3 h-3" />
+                {c.sponsorName}
+              </Badge>
+            )}
           </div>
           <div className="absolute top-3 right-3">
             <Countdown endAt={c.endAt} />
@@ -59,7 +72,7 @@ function ChallengeCard({ c }: { c: ChallengeWithStats }) {
               <span className="flex items-center gap-1 font-bold text-primary"><Heart className="w-3.5 h-3.5 fill-current" />{c.voteCount}</span>
             </div>
             <span className="text-xs font-bold text-primary group-hover:translate-x-1 transition-transform inline-flex items-center gap-1 uppercase tracking-wider">
-              Enter <ArrowRight className="w-3 h-3" />
+              Enter the arena <ArrowRight className="w-3 h-3" />
             </span>
           </div>
         </CardContent>
@@ -67,6 +80,13 @@ function ChallengeCard({ c }: { c: ChallengeWithStats }) {
     </Link>
   );
 }
+
+const LIFECYCLE = [
+  { icon: ClipboardPaste, label: "Paste a link", sub: "TikTok · IG · YouTube" },
+  { icon: UtensilsCrossed, label: "Cook the hack", sub: "You've got 48 hours" },
+  { icon: Camera, label: "Snap your plate", sub: "One photo, your best shot" },
+  { icon: Trophy, label: "Best plate wins", sub: "Community votes decide" },
+];
 
 function CardSkeleton() {
   return (
@@ -88,9 +108,14 @@ export default function Home() {
   const [url, setUrl] = useState("");
   const [showTitle, setShowTitle] = useState(false);
   const [title, setTitle] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const { data: active, isLoading: activeLoading } = useListActiveChallenges();
   const { data: closed, isLoading: closedLoading } = useListChallenges({ status: "closed" });
+
+  useEffect(() => {
+    inputRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const createLink = useCreateSourceLink({
     mutation: {
@@ -142,12 +167,15 @@ export default function Home() {
                 <div className="flex-1 flex items-center gap-2 px-3">
                   <LinkIcon className="w-5 h-5 text-muted-foreground shrink-0" />
                   <Input
+                    ref={inputRef}
                     type="url"
-                    placeholder="Paste a food-hack link…"
+                    placeholder="Paste a TikTok, Instagram, or YouTube link…"
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
                     className="border-0 shadow-none focus-visible:ring-0 text-base px-0 bg-transparent"
                     disabled={createLink.isPending}
+                    autoComplete="off"
+                    inputMode="url"
                   />
                 </div>
                 <Button
@@ -156,7 +184,7 @@ export default function Home() {
                   disabled={createLink.isPending || !url.trim()}
                   className="font-display uppercase tracking-wider font-bold shrink-0"
                 >
-                  {createLink.isPending ? "Cooking…" : <>Start Battle <Send className="w-4 h-4 ml-1" /></>}
+                  {createLink.isPending ? "Building arena…" : <>Start the Feud <Send className="w-4 h-4 ml-1" /></>}
                 </Button>
               </div>
               {showTitle ? (
@@ -182,6 +210,28 @@ export default function Home() {
         </div>
       </section>
 
+      {/* HOW IT WORKS — the One-Tap Lifecycle */}
+      <section className="border-b border-border bg-card/40">
+        <div className="container mx-auto px-4 py-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {LIFECYCLE.map((step, i) => (
+              <div key={step.label} className="flex items-center gap-3">
+                <div className="relative w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                  <step.icon className="w-5 h-5 text-primary" />
+                  <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
+                    {i + 1}
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <div className="font-display font-bold uppercase tracking-wide text-sm leading-tight">{step.label}</div>
+                  <div className="text-xs text-muted-foreground truncate">{step.sub}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ACTIVE */}
       <section className="container mx-auto px-4 py-12 md:py-16">
         <div className="flex items-end justify-between mb-8">
@@ -192,6 +242,11 @@ export default function Home() {
             </div>
             <h2 className="font-display font-bold text-3xl md:text-4xl uppercase tracking-tight">Battles in Progress</h2>
           </div>
+          {active && active.length > 0 && (
+            <span className="hidden md:inline text-sm text-muted-foreground">
+              {active.length} arena{active.length === 1 ? "" : "s"} live right now
+            </span>
+          )}
         </div>
 
         {activeLoading ? (
@@ -201,7 +256,8 @@ export default function Home() {
         ) : !active || active.length === 0 ? (
           <Card className="p-12 text-center border-dashed">
             <ChefHat className="w-12 h-12 mx-auto text-muted-foreground/40 mb-4" />
-            <p className="text-muted-foreground">No active battles. Paste a link above to start one.</p>
+            <p className="font-display font-bold uppercase tracking-wide text-lg mb-2">The kitchen is quiet.</p>
+            <p className="text-muted-foreground">Paste a food-hack link above to spin up the first arena.</p>
           </Card>
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">

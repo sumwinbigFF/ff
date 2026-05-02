@@ -83,6 +83,8 @@ export interface ChallengeWithStats {
   sponsorName: string | null;
   /** @nullable */
   sponsorUrl: string | null;
+  /** @nullable */
+  coverImage: string | null;
   submissionCount: number;
   voteCount: number;
   sourceLink: SourceLink;
@@ -141,6 +143,8 @@ export interface ChallengeDetail {
   sponsorName: string | null;
   /** @nullable */
   sponsorUrl: string | null;
+  /** @nullable */
+  coverImage: string | null;
   submissionCount: number;
   voteCount: number;
   sourceLink: SourceLink;

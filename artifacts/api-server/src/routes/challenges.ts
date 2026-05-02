@@ -105,6 +105,8 @@ router.get("/challenges/:id", async (req, res): Promise<void> => {
   const leaderboard = await getChallengeLeaderboard(params.data.id);
   const submissionCount = submissions.length;
   const voteCount = submissions.reduce((sum, s) => sum + s.voteCount, 0);
+  const coverImage =
+    leaderboard[0]?.mediaUrl ?? submissions[0]?.mediaUrl ?? row.source_links.thumbnailUrl ?? null;
 
   res.json(
     GetChallengeResponse.parse({
@@ -117,6 +119,7 @@ router.get("/challenges/:id", async (req, res): Promise<void> => {
       status: row.challenges.status,
       sponsorName: row.challenges.sponsorName,
       sponsorUrl: row.challenges.sponsorUrl,
+      coverImage,
       submissionCount,
       voteCount,
       sourceLink: {
