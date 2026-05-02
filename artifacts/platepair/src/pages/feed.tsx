@@ -1,10 +1,17 @@
+import { useState } from "react";
 import { Link } from "wouter";
-import { useGetFeed, useGetMe } from "@workspace/api-client-react";
+import {
+  useGetFeed, useGetMe,
+  type Category, type GetFeedSort,
+} from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import {
   Flame, Vote, ChefHat, Trophy, ExternalLink, ArrowRight, Lock, PlayCircle,
+  Sparkles, MessageSquareQuote, Clock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CategoryStrip } from "@/components/category-strip";
+import { useI18n, type CategoryKey } from "@/lib/i18n";
 
 const PHASE_PILL: Record<string, { label: string; tone: string }> = {
   pending: { label: "Awaiting team", tone: "bg-muted text-muted-foreground" },
@@ -21,14 +28,23 @@ const PLATFORM_ACCENT: Record<string, string> = {
   other: "bg-secondary text-muted-foreground",
 };
 
-// PDF#3 + user spec — "food content scrolling" discovery surface. Vertical
-// scroll of the freshest public Arenas with their video source as the
-// hook. Two CTAs per card: "Watch the Arena" (joins the existing battle as
-// a voter) and "Battle this hack" (opens a fresh Arena from the same
-// source link, pre-filled). All outbound links carry `?ref=<myUserId>` so
-// any conversion attributes back to the scroller.
+// Server emits Category as snake_case; UI strip uses the same set of keys
+// so we can safely cast either direction.
+function toCategory(k: CategoryKey | null): Category | undefined {
+  return k ? (k as Category) : undefined;
+}
+function toCategoryKey(c: Category): CategoryKey {
+  return c as CategoryKey;
+}
+
 export default function FeedPage() {
-  const { data: feed, isLoading } = useGetFeed();
+  const { t } = useI18n();
+  const [category, setCategory] = useState<CategoryKey | null>(null);
+  const [sort, setSort] = useState<GetFeedSort>("fresh");
+  const { data: feed, isLoading } = useGetFeed({
+    category: toCategory(category),
+    sort,
+  });
   const { data: me } = useGetMe();
   const ref = me?.id ? `?ref=${encodeURIComponent(me.id)}` : "";
 
@@ -37,22 +53,41 @@ export default function FeedPage() {
       <div className="container mx-auto px-4 py-8 max-w-2xl space-y-5">
         <header className="space-y-1">
           <p className="font-eyebrow text-[11px] text-muted-foreground inline-flex items-center gap-1.5">
-            <Flame className="w-3 h-3 text-primary" /> Live food hacks
+            <Flame className="w-3 h-3 text-primary" /> {t("feed.eyebrow")}
           </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold">The Feed</h1>
-          <p className="text-muted-foreground text-sm max-w-xl">
-            Scroll the freshest food-hack Arenas. Vote on what's cooking, or
-            grab any link and spin up your own battle.
-          </p>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold">{t("feed.title")}</h1>
+          <p className="text-muted-foreground text-sm max-w-xl">{t("feed.tagline")}</p>
         </header>
+
+        <CategoryStrip value={category} onChange={setCategory} />
+
+        <div className="flex items-center gap-2" data-testid="sort-toggle">
+          {(["trending", "fresh"] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setSort(s)}
+              data-testid={`sort-${s}`}
+              className={cn(
+                "rounded-full px-3 py-1 text-xs font-semibold border inline-flex items-center gap-1",
+                sort === s
+                  ? "bg-foreground text-background border-foreground"
+                  : "bg-card text-muted-foreground border-border hover:border-primary/40",
+              )}
+            >
+              {s === "trending" ? <Flame className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
+              {t(`feed.sort.${s}`)}
+            </button>
+          ))}
+        </div>
 
         {isLoading ? (
           <div className="rounded-2xl border border-border bg-card p-8 text-center text-muted-foreground">
-            Loading the feed…
+            …
           </div>
         ) : !feed || feed.items.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-foreground/20 p-8 text-center text-muted-foreground">
-            No live Arenas yet. Be the first — paste a food-hack on the home page.
+            {t("feed.empty")}
           </div>
         ) : (
           <ul className="space-y-4" data-testid="feed-list">
@@ -61,6 +96,7 @@ export default function FeedPage() {
               const platformPill = PLATFORM_ACCENT[item.platform] ?? PLATFORM_ACCENT.other;
               const watchHref = `/challenges/${item.challengeId}${ref}`;
               const battleHref = `/${ref ? `${ref}&` : "?"}prefill=${encodeURIComponent(item.sourceUrl)}`;
+              const flame = item.entryVelocity >= 3;
 
               return (
                 <li
@@ -90,6 +126,16 @@ export default function FeedPage() {
                           {pill.label}
                         </span>
                       </div>
+                      {flame && (
+                        <div
+                          data-testid={`feed-flame-${item.challengeId}`}
+                          className="absolute top-2 right-2 inline-flex items-center gap-1 text-[10px] font-eyebrow px-2 py-0.5 rounded-full bg-orange-500 text-white shadow-md"
+                          title={`Entry velocity ${item.entryVelocity.toFixed(1)} subs/hr`}
+                        >
+                          <Flame className="w-3 h-3" />
+                          {t("feed.trending_flame", { n: item.entryVelocity.toFixed(1) })}
+                        </div>
+                      )}
                     </div>
                   </Link>
 
@@ -106,7 +152,26 @@ export default function FeedPage() {
                           <> · sponsored by {item.sponsorName}</>
                         )}
                       </p>
+                      <p className="text-[10px] font-eyebrow text-primary mt-1">
+                        {t(`category.${toCategoryKey(item.category)}`)}
+                      </p>
                     </div>
+
+                    {item.topBlurbBody && (
+                      <div
+                        className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-2.5 flex items-start gap-2"
+                        data-testid={`feed-wisdom-${item.challengeId}`}
+                      >
+                        <MessageSquareQuote className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[10px] font-eyebrow text-amber-700 inline-flex items-center gap-1">
+                            <Sparkles className="w-3 h-3" />
+                            {t("feed.community_wisdom")}
+                          </p>
+                          <p className="text-xs italic leading-snug">"{item.topBlurbBody}"</p>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="flex items-center gap-3 text-[11px] font-eyebrow text-muted-foreground">
                       <span className="inline-flex items-center gap-1">

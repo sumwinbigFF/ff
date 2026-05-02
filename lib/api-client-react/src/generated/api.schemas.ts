@@ -61,6 +61,12 @@ export interface User {
   nextTier: UserNextTier;
   /** How many more referrals to unlock the next tier (0 if at top). */
   nextTierRemaining: number;
+  /** PDF#4 §4 — FineFeud Elite tier. True when proArchitect or proUntil > now. Unlocks 5x voting power, unlimited weekly battles, Top-100 leaderboard visibility, and Pro prep details on every Arena.
+   */
+  isElite: boolean;
+  /** Arenas this user has founded in the last 7 days. Used to enforce the free-tier weekly cap (1/week unless Elite).
+   */
+  weeklyArenasFounded: number;
   createdAt: string;
 }
 
@@ -96,6 +102,21 @@ export interface SourceLink {
   createdAt: string;
 }
 
+/**
+ * PDF#4 §3 — Universal no-overlap category taxonomy. Each Arena lands in exactly one bucket; trending status is computed per-category.
+
+ */
+export type Category = (typeof Category)[keyof typeof Category];
+
+export const Category = {
+  plant_based: "plant_based",
+  high_protein: "high_protein",
+  budget_fix: "budget_fix",
+  time_saver: "time_saver",
+  global_fusion: "global_fusion",
+  dessert_lab: "dessert_lab",
+} as const;
+
 export type CreateSourceLinkBodyVisibility =
   (typeof CreateSourceLinkBodyVisibility)[keyof typeof CreateSourceLinkBodyVisibility];
 
@@ -109,6 +130,7 @@ export interface CreateSourceLinkBody {
   /** @nullable */
   title?: string | null;
   visibility?: CreateSourceLinkBodyVisibility;
+  category?: Category;
 }
 
 export type ChallengeWithStatsPhase =
@@ -216,6 +238,16 @@ export interface ChallengeWithStats {
   coverImage: string | null;
   submissionCount: number;
   voteCount: number;
+  category: Category;
+  /** PDF#4 §2 — submissions per hour over the last 6 hours. Drives "Trending" sort. */
+  entryVelocity: number;
+  /**
+   * Highest-voted Expert Blurb body (≤7 words) — the "Community Wisdom" headline.
+   * @nullable
+   */
+  topBlurbBody: string | null;
+  /** Vote count of the top Expert Blurb (0 when none). */
+  topBlurbVotes: number;
   sourceLink: SourceLink;
   createdAt: string;
 }
@@ -350,6 +382,12 @@ export interface ChallengeDetail {
   coverImage: string | null;
   submissionCount: number;
   voteCount: number;
+  category: Category;
+  /** PDF#4 §2 — submissions per hour over the last 6 hours. */
+  entryVelocity: number;
+  /** @nullable */
+  topBlurbBody: string | null;
+  topBlurbVotes: number;
   sourceLink: SourceLink;
   submissions: SubmissionWithVotes[];
   leaderboard: LeaderboardEntry[];
@@ -564,11 +602,47 @@ export interface FeedItem {
   voteCount: number;
   submissionCount: number;
   phase: FeedItemPhase;
+  category: Category;
+  /** Submissions per hour over the last 6 hours. */
+  entryVelocity: number;
+  /** @nullable */
+  topBlurbBody: string | null;
+  topBlurbVotes: number;
   createdAt: string;
 }
 
 export interface GetFeedResponse {
   items: FeedItem[];
+}
+
+/**
+ * PDF#4 §2 — 7-word "Expert Blurb" attached to a single Arena.
+ */
+export interface Blurb {
+  id: number;
+  challengeId: number;
+  authorUserId: string;
+  authorDisplayName: string;
+  body: string;
+  voteCount: number;
+  /** Did the requester upvote this blurb? */
+  hasVoted: boolean;
+  /** 1 for free voters, 5 for Elite. 0 when hasVoted is false. */
+  myWeight: number;
+  createdAt: string;
+}
+
+export interface CreateBlurbBody {
+  /**
+   * Up to 7 words. Server-validated; runs through AI moderation.
+   * @minLength 1
+   * @maxLength 80
+   */
+  body: string;
+}
+
+export interface ListBlurbsResponse {
+  items: Blurb[];
 }
 
 export interface DailyWinner {
@@ -602,3 +676,21 @@ export type GetChallengeParams = {
    */
   inviteToken?: string;
 };
+
+export type GetFeedParams = {
+  /**
+   * PDF#4 §3 — filter feed to one of the six universal categories.
+   */
+  category?: Category;
+  /**
+   * PDF#4 §2 — `trending` orders by Entry Velocity (subs/hr last 6h); `fresh` is newest-first (default).
+   */
+  sort?: GetFeedSort;
+};
+
+export type GetFeedSort = (typeof GetFeedSort)[keyof typeof GetFeedSort];
+
+export const GetFeedSort = {
+  trending: "trending",
+  fresh: "fresh",
+} as const;

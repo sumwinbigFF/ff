@@ -32,6 +32,7 @@ import { NextActionsCard } from "@/components/next-actions-card";
 import { TeamView } from "@/components/team-view";
 import { SurveyCard } from "@/components/survey-card";
 import { OfferSlab } from "@/components/offer-slab";
+import { ExpertBlurbs } from "@/components/expert-blurbs";
 
 function platformIcon(p: string) {
   switch (p) {
@@ -267,7 +268,21 @@ export default function ChallengeDetail() {
     Number.isFinite(id) ? id : 0,
     undefined,
     {
-      query: { enabled: Number.isFinite(id) && id > 0, queryKey: getGetChallengeQueryKey(id) },
+      query: {
+        enabled: Number.isFinite(id) && id > 0,
+        queryKey: getGetChallengeQueryKey(id),
+        // PDF#4 §2 — live polling while the Arena is in motion. We
+        // re-derive phase client-side, but keep the server data fresh
+        // so vote counts, blurbs, and entry velocity update without a
+        // user refresh. Disabled (false) when the data is missing or
+        // the Arena has closed — no need to keep hitting the server.
+        refetchInterval: (q) => {
+          const data = q.state.data;
+          if (!data) return false;
+          if (data.status === "closed") return false;
+          return 5000;
+        },
+      },
     },
   );
   const { data: me } = useGetMe();
@@ -610,6 +625,11 @@ export default function ChallengeDetail() {
             Arena is activated — hide them while pending. */}
         {livePhase !== "pending" && (
           <>
+        {/* PDF#4 §2 — Expert Blurbs ("Community Wisdom"). Mounted once
+            cooking opens so the audience can react in 7-word hot-takes
+            even before plates land. */}
+        <ExpertBlurbs challengeId={id} />
+
         {/* DUEL — top 2 head-to-head */}
         {hasDuel && duelA && duelB && (
           <section>

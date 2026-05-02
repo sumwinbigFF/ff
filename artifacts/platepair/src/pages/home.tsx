@@ -9,9 +9,14 @@ import {
   getListActiveChallengesQueryKey,
   getListChallengesQueryKey,
   type ChallengeWithStats,
+  type Category,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { useI18n, CATEGORY_KEYS } from "@/lib/i18n";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -177,7 +182,9 @@ export default function Home() {
   const [showTitle, setShowTitle] = useState(false);
   const [title, setTitle] = useState("");
   const [isPrivate, setIsPrivate] = useState(false);
+  const [category, setCategory] = useState<Category>("global_fusion");
   const inputRef = useRef<HTMLInputElement>(null);
+  const { t } = useI18n();
 
   const { data: active, isLoading: activeLoading } = useListActiveChallenges();
   const { data: closed, isLoading: closedLoading } = useListChallenges({ status: "closed" });
@@ -238,6 +245,7 @@ export default function Home() {
         url: trimmed,
         title: title.trim() || undefined,
         visibility: isPrivate ? "private" : "public",
+        category,
       },
     });
   }
@@ -350,6 +358,32 @@ export default function Home() {
                     <Plus className="w-3.5 h-3.5" /> Add a title
                   </button>
                 )}
+
+                {/* PDF#4 §3 — Category select. Defaults to global_fusion
+                    (catch-all) so users who don't care can submit instantly,
+                    but power-users can tag their hack for the Buzz Feed. */}
+                <div className="mt-3">
+                  <Select value={category} onValueChange={(v) => setCategory(v as Category)}>
+                    <SelectTrigger
+                      className="bg-card"
+                      data-testid="select-category"
+                      aria-label={t("home.add_category")}
+                    >
+                      <SelectValue placeholder={t("home.add_category")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CATEGORY_KEYS.map((c) => (
+                        <SelectItem
+                          key={c}
+                          value={c}
+                          data-testid={`select-category-${c}`}
+                        >
+                          {t(`category.${c}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
 
                 {/* Visibility toggle — Private Feuds (invite-only) */}
                 <div className="mt-3 flex items-start gap-2.5">

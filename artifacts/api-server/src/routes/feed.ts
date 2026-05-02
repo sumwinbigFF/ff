@@ -1,25 +1,59 @@
 import { Router, type IRouter } from "express";
 import { db, sourceLinksTable, challengesTable, usersTable, votesTable, submissionsTable } from "@workspace/db";
 import { desc, eq, sql, and } from "drizzle-orm";
-import { GetFeedResponse } from "@workspace/api-zod";
+import { GetFeedQueryParams, GetFeedResponse } from "@workspace/api-zod";
 import { computePhase } from "../lib/lifecycle";
 
 const router: IRouter = Router();
 
-// PDF#3 §5 + user spec — "food content scrolling" discovery surface.
-// Returns the freshest public Arenas (with a Tri-Role completed) so
-// scrollers can see live battles in progress. Each item carries the
-// stats needed to render a card: thumbnail + title + founder + live
-// vote/submission counts + phase, plus a `sourceUrl` so the frontend
-// can pre-fill the "Battle this hack" CTA which kicks off a NEW Arena
-// from the same source link.
-router.get("/feed", async (_req, res): Promise<void> => {
+// PDF#3 §5 + PDF#4 §2/§3 — "food content scrolling" Buzz Feed. Two new
+// dimensions on top of the original feed: a `?category=` filter and a
+// `?sort=trending` mode that orders by Entry Velocity (submissions per
+// hour over the last 6 hours). Trending falls back to recency on ties so
+// brand-new arenas with no submissions yet aren't promoted forever.
+router.get("/feed", async (req, res): Promise<void> => {
+  const parsed = GetFeedQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const { category, sort } = parsed.data;
   const limit = 30;
-  const rows = await db
+  const trending = sort === "trending";
+
+  // Compute these as inline scalar subqueries so a single round-trip
+  // returns everything the feed card needs to render.
+  const entryVelocityExpr = sql<number>`(
+    SELECT COALESCE(COUNT(*), 0)::float / 6.0
+    FROM ${submissionsTable} s_v
+    WHERE s_v.challenge_id = ${challengesTable.id}
+      AND s_v.created_at >= NOW() - INTERVAL '6 hours'
+  )`;
+  const topBlurbBodyExpr = sql<string | null>`(
+    SELECT body FROM expert_blurbs
+    WHERE expert_blurbs.challenge_id = ${challengesTable.id}
+    ORDER BY vote_count DESC, created_at ASC
+    LIMIT 1
+  )`;
+  const topBlurbVotesExpr = sql<number>`COALESCE((
+    SELECT vote_count FROM expert_blurbs
+    WHERE expert_blurbs.challenge_id = ${challengesTable.id}
+    ORDER BY vote_count DESC, created_at ASC
+    LIMIT 1
+  ), 0)`;
+
+  const where = and(
+    eq(challengesTable.visibility, "public"),
+    sql`${challengesTable.triRoleCompleteAt} IS NOT NULL`,
+    category ? eq(sourceLinksTable.category, category) : undefined,
+  );
+
+  const baseQuery = db
     .select({
       sourceLinkId: sourceLinksTable.id,
       sourceUrl: sourceLinksTable.url,
       platform: sourceLinksTable.platform,
+      category: sourceLinksTable.category,
       thumbnailUrl: sourceLinksTable.thumbnailUrl,
       challengeId: challengesTable.id,
       challengeTitle: challengesTable.title,
@@ -31,8 +65,10 @@ router.get("/feed", async (_req, res): Promise<void> => {
       triRoleCompleteAt: challengesTable.triRoleCompleteAt,
       founderId: challengesTable.founderId,
       founderName: usersTable.displayName,
+      // PDF#4 §4 — Elite voters carry weight=5; sum weights so Elite
+      // votes actually drive ranking instead of being counted as 1.
       voteCount: sql<number>`(
-        SELECT COUNT(*)::int FROM ${votesTable}
+        SELECT COALESCE(SUM(${votesTable.weight}), 0)::int FROM ${votesTable}
         JOIN ${submissionsTable} ON ${submissionsTable.id} = ${votesTable.submissionId}
         WHERE ${submissionsTable.challengeId} = ${challengesTable.id}
       )`,
@@ -40,18 +76,21 @@ router.get("/feed", async (_req, res): Promise<void> => {
         SELECT COUNT(*)::int FROM ${submissionsTable}
         WHERE ${submissionsTable.challengeId} = ${challengesTable.id}
       )`,
+      entryVelocity: entryVelocityExpr,
+      topBlurbBody: topBlurbBodyExpr,
+      topBlurbVotes: topBlurbVotesExpr,
       createdAt: challengesTable.createdAt,
     })
     .from(challengesTable)
     .innerJoin(sourceLinksTable, eq(sourceLinksTable.id, challengesTable.sourceLinkId))
     .leftJoin(usersTable, eq(usersTable.id, challengesTable.founderId))
-    .where(and(
-      eq(challengesTable.visibility, "public"),
-      // Hide pending arenas from the public feed — they have no team yet.
-      sql`${challengesTable.triRoleCompleteAt} IS NOT NULL`,
-    ))
-    .orderBy(desc(challengesTable.createdAt))
-    .limit(limit);
+    .where(where);
+
+  const rows = trending
+    ? await baseQuery
+        .orderBy(sql`${entryVelocityExpr} DESC`, desc(challengesTable.createdAt))
+        .limit(limit)
+    : await baseQuery.orderBy(desc(challengesTable.createdAt)).limit(limit);
 
   const now = new Date();
   res.json(
@@ -75,6 +114,10 @@ router.get("/feed", async (_req, res): Promise<void> => {
           r.triRoleCompleteAt,
           now,
         ),
+        category: r.category,
+        entryVelocity: Number(r.entryVelocity) || 0,
+        topBlurbBody: r.topBlurbBody ?? null,
+        topBlurbVotes: Number(r.topBlurbVotes) || 0,
         createdAt: r.createdAt,
       })),
     }),

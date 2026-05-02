@@ -5,9 +5,35 @@ import {
   submissionsTable,
   votesTable,
   usersTable,
+  expertBlurbsTable,
 } from "@workspace/db";
 import { eq, sql, desc, and, inArray } from "drizzle-orm";
 import { lifecycleDates, computePhase } from "./lifecycle";
+
+// PDF#4 §2 — Entry Velocity = submissions in the last 6 hours / 6.
+// Inlined as a scalar subquery so we don't need a temp table just to
+// surface the number on every challenge card.
+const ENTRY_VELOCITY_SQL = sql<number>`(
+  SELECT COALESCE(COUNT(*), 0)::float / 6.0
+  FROM submissions s_v
+  WHERE s_v.challenge_id = ${challengesTable.id}
+    AND s_v.created_at >= NOW() - INTERVAL '6 hours'
+)`;
+
+// Top "Community Wisdom" blurb (highest vote_count, oldest tiebreak).
+// Returned as a single value via a lateral subquery; null when no blurbs.
+const TOP_BLURB_BODY_SQL = sql<string | null>`(
+  SELECT body FROM expert_blurbs
+  WHERE expert_blurbs.challenge_id = ${challengesTable.id}
+  ORDER BY vote_count DESC, created_at ASC
+  LIMIT 1
+)`;
+const TOP_BLURB_VOTES_SQL = sql<number>`COALESCE((
+  SELECT vote_count FROM expert_blurbs
+  WHERE expert_blurbs.challenge_id = ${challengesTable.id}
+  ORDER BY vote_count DESC, created_at ASC
+  LIMIT 1
+), 0)`;
 
 export async function refreshChallengeStatuses(): Promise<void> {
   // Only auto-close arenas whose Tri-Role lifecycle has actually started.
@@ -53,7 +79,7 @@ export async function refreshChallengeStatuses(): Promise<void> {
           LEFT JOIN votes v ON v.submission_id = s.id
           WHERE s.challenge_id = cl.id
           GROUP BY s.id, s.user_id, s.created_at
-          ORDER BY COUNT(v.id) DESC, s.created_at ASC
+          ORDER BY COALESCE(SUM(v.weight), 0) DESC, s.created_at ASC
           LIMIT 1
         ) AS winner_user_id
       FROM claimed cl
@@ -156,10 +182,12 @@ export async function getChallengesWithStats(
     .groupBy(submissionsTable.challengeId)
     .as("submission_counts");
 
+  // PDF#4 §4 — Elite voters carry weight=5; sum weights so Elite votes
+  // affect ranking, not just point payouts.
   const voteCounts = db
     .select({
       challengeId: submissionsTable.challengeId,
-      count: sql<number>`count(${votesTable.id})::int`.as("vote_count"),
+      count: sql<number>`COALESCE(SUM(${votesTable.weight}), 0)::int`.as("vote_count"),
     })
     .from(submissionsTable)
     .leftJoin(votesTable, eq(votesTable.submissionId, submissionsTable.id))
@@ -172,6 +200,9 @@ export async function getChallengesWithStats(
       sourceLink: sourceLinksTable,
       submissionCount: sql<number>`COALESCE(${submissionCounts.count}, 0)`,
       voteCount: sql<number>`COALESCE(${voteCounts.count}, 0)`,
+      entryVelocity: ENTRY_VELOCITY_SQL,
+      topBlurbBody: TOP_BLURB_BODY_SQL,
+      topBlurbVotes: TOP_BLURB_VOTES_SQL,
     })
     .from(challengesTable)
     .innerJoin(sourceLinksTable, eq(sourceLinksTable.id, challengesTable.sourceLinkId))
@@ -220,7 +251,7 @@ export async function getChallengesWithStats(
           s.media_url,
           ROW_NUMBER() OVER (
             PARTITION BY s.challenge_id
-            ORDER BY (SELECT COUNT(*) FROM votes v WHERE v.submission_id = s.id) DESC,
+            ORDER BY (SELECT COALESCE(SUM(weight), 0) FROM votes v WHERE v.submission_id = s.id) DESC,
                      s.created_at DESC
           ) AS rn
         FROM submissions s
@@ -269,6 +300,10 @@ export async function getChallengesWithStats(
       coverImage: coverByChallenge.get(r.challenge.id) ?? r.sourceLink.thumbnailUrl ?? null,
       submissionCount: Number(r.submissionCount) || 0,
       voteCount: Number(r.voteCount) || 0,
+      category: r.sourceLink.category,
+      entryVelocity: Number(r.entryVelocity) || 0,
+      topBlurbBody: r.topBlurbBody ?? null,
+      topBlurbVotes: Number(r.topBlurbVotes) || 0,
       sourceLink: {
         id: r.sourceLink.id,
         url: r.sourceLink.url,
@@ -288,7 +323,7 @@ export async function getSubmissionsWithVotes(challengeId: number, currentUserId
     .select({
       submission: submissionsTable,
       user: usersTable,
-      voteCount: sql<number>`(SELECT COUNT(*)::int FROM votes WHERE votes.submission_id = ${submissionsTable.id})`,
+      voteCount: sql<number>`(SELECT COALESCE(SUM(weight), 0)::int FROM votes WHERE votes.submission_id = ${submissionsTable.id})`,
       hasVoted: sql<boolean>`EXISTS (SELECT 1 FROM votes WHERE votes.submission_id = ${submissionsTable.id} AND votes.user_id = ${currentUserId})`,
     })
     .from(submissionsTable)
@@ -317,7 +352,7 @@ export async function getChallengeLeaderboard(challengeId: number) {
     .select({
       submission: submissionsTable,
       user: usersTable,
-      voteCount: sql<number>`(SELECT COUNT(*)::int FROM votes WHERE votes.submission_id = ${submissionsTable.id})`,
+      voteCount: sql<number>`(SELECT COALESCE(SUM(weight), 0)::int FROM votes WHERE votes.submission_id = ${submissionsTable.id})`,
     })
     .from(submissionsTable)
     .innerJoin(usersTable, eq(usersTable.id, submissionsTable.userId))

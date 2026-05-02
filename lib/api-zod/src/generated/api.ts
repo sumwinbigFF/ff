@@ -70,6 +70,16 @@ export const GetMeResponse = zod.object({
   nextTierRemaining: zod
     .number()
     .describe("How many more referrals to unlock the next tier (0 if at top)."),
+  isElite: zod
+    .boolean()
+    .describe(
+      "PDF#4 §4 — FineFeud Elite tier. True when proArchitect or proUntil > now. Unlocks 5x voting power, unlimited weekly battles, Top-100 leaderboard visibility, and Pro prep details on every Arena.\n",
+    ),
+  weeklyArenasFounded: zod
+    .number()
+    .describe(
+      "Arenas this user has founded in the last 7 days. Used to enforce the free-tier weekly cap (1\/week unless Elite).\n",
+    ),
   createdAt: zod.coerce.date(),
 });
 
@@ -111,6 +121,19 @@ export const CreateSourceLinkBody = zod.object({
   url: zod.string(),
   title: zod.string().nullish(),
   visibility: zod.enum(["public", "private"]).optional(),
+  category: zod
+    .enum([
+      "plant_based",
+      "high_protein",
+      "budget_fix",
+      "time_saver",
+      "global_fusion",
+      "dessert_lab",
+    ])
+    .optional()
+    .describe(
+      "PDF#4 §3 — Universal no-overlap category taxonomy. Each Arena lands in exactly one bucket; trending status is computed per-category.\n",
+    ),
 });
 
 /**
@@ -199,6 +222,32 @@ export const ListChallengesResponseItem = zod.object({
   coverImage: zod.string().nullable(),
   submissionCount: zod.number(),
   voteCount: zod.number(),
+  category: zod
+    .enum([
+      "plant_based",
+      "high_protein",
+      "budget_fix",
+      "time_saver",
+      "global_fusion",
+      "dessert_lab",
+    ])
+    .describe(
+      "PDF#4 §3 — Universal no-overlap category taxonomy. Each Arena lands in exactly one bucket; trending status is computed per-category.\n",
+    ),
+  entryVelocity: zod
+    .number()
+    .describe(
+      'PDF#4 §2 — submissions per hour over the last 6 hours. Drives \"Trending\" sort.',
+    ),
+  topBlurbBody: zod
+    .string()
+    .nullable()
+    .describe(
+      'Highest-voted Expert Blurb body (≤7 words) — the \"Community Wisdom\" headline.',
+    ),
+  topBlurbVotes: zod
+    .number()
+    .describe("Vote count of the top Expert Blurb (0 when none)."),
   sourceLink: zod.object({
     id: zod.number(),
     url: zod.string(),
@@ -277,6 +326,32 @@ export const ListActiveChallengesResponseItem = zod.object({
   coverImage: zod.string().nullable(),
   submissionCount: zod.number(),
   voteCount: zod.number(),
+  category: zod
+    .enum([
+      "plant_based",
+      "high_protein",
+      "budget_fix",
+      "time_saver",
+      "global_fusion",
+      "dessert_lab",
+    ])
+    .describe(
+      "PDF#4 §3 — Universal no-overlap category taxonomy. Each Arena lands in exactly one bucket; trending status is computed per-category.\n",
+    ),
+  entryVelocity: zod
+    .number()
+    .describe(
+      'PDF#4 §2 — submissions per hour over the last 6 hours. Drives \"Trending\" sort.',
+    ),
+  topBlurbBody: zod
+    .string()
+    .nullable()
+    .describe(
+      'Highest-voted Expert Blurb body (≤7 words) — the \"Community Wisdom\" headline.',
+    ),
+  topBlurbVotes: zod
+    .number()
+    .describe("Vote count of the top Expert Blurb (0 when none)."),
   sourceLink: zod.object({
     id: zod.number(),
     url: zod.string(),
@@ -386,6 +461,23 @@ export const GetChallengeResponse = zod.object({
   coverImage: zod.string().nullable(),
   submissionCount: zod.number(),
   voteCount: zod.number(),
+  category: zod
+    .enum([
+      "plant_based",
+      "high_protein",
+      "budget_fix",
+      "time_saver",
+      "global_fusion",
+      "dessert_lab",
+    ])
+    .describe(
+      "PDF#4 §3 — Universal no-overlap category taxonomy. Each Arena lands in exactly one bucket; trending status is computed per-category.\n",
+    ),
+  entryVelocity: zod
+    .number()
+    .describe("PDF#4 §2 — submissions per hour over the last 6 hours."),
+  topBlurbBody: zod.string().nullable(),
+  topBlurbVotes: zod.number(),
   sourceLink: zod.object({
     id: zod.number(),
     url: zod.string(),
@@ -674,6 +766,26 @@ export const DeleteOfferParams = zod.object({
 /**
  * @summary Food content scrolling — recent public Arenas
  */
+export const GetFeedQueryParams = zod.object({
+  category: zod
+    .enum([
+      "plant_based",
+      "high_protein",
+      "budget_fix",
+      "time_saver",
+      "global_fusion",
+      "dessert_lab",
+    ])
+    .optional()
+    .describe("PDF#4 §3 — filter feed to one of the six universal categories."),
+  sort: zod
+    .enum(["trending", "fresh"])
+    .optional()
+    .describe(
+      "PDF#4 §2 — `trending` orders by Entry Velocity (subs\/hr last 6h); `fresh` is newest-first (default).",
+    ),
+});
+
 export const GetFeedResponse = zod.object({
   items: zod.array(
     zod.object({
@@ -689,10 +801,123 @@ export const GetFeedResponse = zod.object({
       voteCount: zod.number(),
       submissionCount: zod.number(),
       phase: zod.enum(["pending", "prep", "voting", "outcome", "closed"]),
+      category: zod
+        .enum([
+          "plant_based",
+          "high_protein",
+          "budget_fix",
+          "time_saver",
+          "global_fusion",
+          "dessert_lab",
+        ])
+        .describe(
+          "PDF#4 §3 — Universal no-overlap category taxonomy. Each Arena lands in exactly one bucket; trending status is computed per-category.\n",
+        ),
+      entryVelocity: zod
+        .number()
+        .describe("Submissions per hour over the last 6 hours."),
+      topBlurbBody: zod.string().nullable(),
+      topBlurbVotes: zod.number(),
       createdAt: zod.coerce.date(),
     }),
   ),
 });
+
+/**
+ * @summary Expert Blurbs ranked by community vote (top one is "Community Wisdom")
+ */
+export const ListBlurbsParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ListBlurbsResponse = zod.object({
+  items: zod.array(
+    zod
+      .object({
+        id: zod.number(),
+        challengeId: zod.number(),
+        authorUserId: zod.string(),
+        authorDisplayName: zod.string(),
+        body: zod.string(),
+        voteCount: zod.number(),
+        hasVoted: zod
+          .boolean()
+          .describe("Did the requester upvote this blurb?"),
+        myWeight: zod
+          .number()
+          .describe(
+            "1 for free voters, 5 for Elite. 0 when hasVoted is false.",
+          ),
+        createdAt: zod.coerce.date(),
+      })
+      .describe(
+        'PDF#4 §2 — 7-word \"Expert Blurb\" attached to a single Arena.',
+      ),
+  ),
+});
+
+/**
+ * @summary Add a 7-word community wisdom blurb (one per arena per author)
+ */
+export const CreateBlurbParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const createBlurbBodyBodyMax = 80;
+
+export const CreateBlurbBody = zod.object({
+  body: zod
+    .string()
+    .min(1)
+    .max(createBlurbBodyBodyMax)
+    .describe("Up to 7 words. Server-validated; runs through AI moderation."),
+});
+
+/**
+ * @summary Upvote an Expert Blurb (Elite voters carry 5x weight)
+ */
+export const VoteBlurbParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const VoteBlurbResponse = zod
+  .object({
+    id: zod.number(),
+    challengeId: zod.number(),
+    authorUserId: zod.string(),
+    authorDisplayName: zod.string(),
+    body: zod.string(),
+    voteCount: zod.number(),
+    hasVoted: zod.boolean().describe("Did the requester upvote this blurb?"),
+    myWeight: zod
+      .number()
+      .describe("1 for free voters, 5 for Elite. 0 when hasVoted is false."),
+    createdAt: zod.coerce.date(),
+  })
+  .describe('PDF#4 §2 — 7-word \"Expert Blurb\" attached to a single Arena.');
+
+/**
+ * @summary Remove your upvote from an Expert Blurb
+ */
+export const UnvoteBlurbParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UnvoteBlurbResponse = zod
+  .object({
+    id: zod.number(),
+    challengeId: zod.number(),
+    authorUserId: zod.string(),
+    authorDisplayName: zod.string(),
+    body: zod.string(),
+    voteCount: zod.number(),
+    hasVoted: zod.boolean().describe("Did the requester upvote this blurb?"),
+    myWeight: zod
+      .number()
+      .describe("1 for free voters, 5 for Elite. 0 when hasVoted is false."),
+    createdAt: zod.coerce.date(),
+  })
+  .describe('PDF#4 §2 — 7-word \"Expert Blurb\" attached to a single Arena.');
 
 /**
  * @summary Has the requester already submitted a survey for this Arena?

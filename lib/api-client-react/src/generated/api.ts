@@ -21,17 +21,21 @@ import type {
   AcceptInviteResponse,
   ArchitectSummary,
   ArenaSurveyState,
+  Blurb,
   ChallengeDetail,
   ChallengeWithStats,
+  CreateBlurbBody,
   CreateOfferBody,
   CreateSourceLinkBody,
   CreateSubmissionBody,
   DailyWinner,
   GetChallengeParams,
+  GetFeedParams,
   GetFeedResponse,
   GetMyReferralsResponse,
   HealthStatus,
   LeaderboardEntry,
+  ListBlurbsResponse,
   ListChallengesParams,
   ListOffersResponse,
   Offer,
@@ -1816,37 +1820,53 @@ export const useDeleteOffer = <
 /**
  * @summary Food content scrolling — recent public Arenas
  */
-export const getGetFeedUrl = () => {
-  return `/api/feed`;
+export const getGetFeedUrl = (params?: GetFeedParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/feed?${stringifiedParams}`
+    : `/api/feed`;
 };
 
 export const getFeed = async (
+  params?: GetFeedParams,
   options?: RequestInit,
 ): Promise<GetFeedResponse> => {
-  return customFetch<GetFeedResponse>(getGetFeedUrl(), {
+  return customFetch<GetFeedResponse>(getGetFeedUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getGetFeedQueryKey = () => {
-  return [`/api/feed`] as const;
+export const getGetFeedQueryKey = (params?: GetFeedParams) => {
+  return [`/api/feed`, ...(params ? [params] : [])] as const;
 };
 
 export const getGetFeedQueryOptions = <
   TData = Awaited<ReturnType<typeof getFeed>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<Awaited<ReturnType<typeof getFeed>>, TError, TData>;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: GetFeedParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getFeed>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getGetFeedQueryKey();
+  const queryKey = queryOptions?.queryKey ?? getGetFeedQueryKey(params);
 
   const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeed>>> = ({
     signal,
-  }) => getFeed({ signal, ...requestOptions });
+  }) => getFeed(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof getFeed>>,
@@ -1867,11 +1887,14 @@ export type GetFeedQueryError = ErrorType<unknown>;
 export function useGetFeed<
   TData = Awaited<ReturnType<typeof getFeed>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<Awaited<ReturnType<typeof getFeed>>, TError, TData>;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetFeedQueryOptions(options);
+>(
+  params?: GetFeedParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getFeed>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetFeedQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -1879,6 +1902,348 @@ export function useGetFeed<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Expert Blurbs ranked by community vote (top one is "Community Wisdom")
+ */
+export const getListBlurbsUrl = (id: number) => {
+  return `/api/challenges/${id}/blurbs`;
+};
+
+export const listBlurbs = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ListBlurbsResponse> => {
+  return customFetch<ListBlurbsResponse>(getListBlurbsUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListBlurbsQueryKey = (id: number) => {
+  return [`/api/challenges/${id}/blurbs`] as const;
+};
+
+export const getListBlurbsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listBlurbs>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listBlurbs>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListBlurbsQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listBlurbs>>> = ({
+    signal,
+  }) => listBlurbs(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listBlurbs>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListBlurbsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listBlurbs>>
+>;
+export type ListBlurbsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Expert Blurbs ranked by community vote (top one is "Community Wisdom")
+ */
+
+export function useListBlurbs<
+  TData = Awaited<ReturnType<typeof listBlurbs>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listBlurbs>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListBlurbsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Add a 7-word community wisdom blurb (one per arena per author)
+ */
+export const getCreateBlurbUrl = (id: number) => {
+  return `/api/challenges/${id}/blurbs`;
+};
+
+export const createBlurb = async (
+  id: number,
+  createBlurbBody: CreateBlurbBody,
+  options?: RequestInit,
+): Promise<Blurb> => {
+  return customFetch<Blurb>(getCreateBlurbUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createBlurbBody),
+  });
+};
+
+export const getCreateBlurbMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createBlurb>>,
+    TError,
+    { id: number; data: BodyType<CreateBlurbBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createBlurb>>,
+  TError,
+  { id: number; data: BodyType<CreateBlurbBody> },
+  TContext
+> => {
+  const mutationKey = ["createBlurb"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createBlurb>>,
+    { id: number; data: BodyType<CreateBlurbBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return createBlurb(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateBlurbMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createBlurb>>
+>;
+export type CreateBlurbMutationBody = BodyType<CreateBlurbBody>;
+export type CreateBlurbMutationError = ErrorType<void>;
+
+/**
+ * @summary Add a 7-word community wisdom blurb (one per arena per author)
+ */
+export const useCreateBlurb = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createBlurb>>,
+    TError,
+    { id: number; data: BodyType<CreateBlurbBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createBlurb>>,
+  TError,
+  { id: number; data: BodyType<CreateBlurbBody> },
+  TContext
+> => {
+  return useMutation(getCreateBlurbMutationOptions(options));
+};
+
+/**
+ * @summary Upvote an Expert Blurb (Elite voters carry 5x weight)
+ */
+export const getVoteBlurbUrl = (id: number) => {
+  return `/api/blurbs/${id}/vote`;
+};
+
+export const voteBlurb = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Blurb> => {
+  return customFetch<Blurb>(getVoteBlurbUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getVoteBlurbMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof voteBlurb>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof voteBlurb>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["voteBlurb"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof voteBlurb>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return voteBlurb(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VoteBlurbMutationResult = NonNullable<
+  Awaited<ReturnType<typeof voteBlurb>>
+>;
+
+export type VoteBlurbMutationError = ErrorType<void>;
+
+/**
+ * @summary Upvote an Expert Blurb (Elite voters carry 5x weight)
+ */
+export const useVoteBlurb = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof voteBlurb>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof voteBlurb>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getVoteBlurbMutationOptions(options));
+};
+
+/**
+ * @summary Remove your upvote from an Expert Blurb
+ */
+export const getUnvoteBlurbUrl = (id: number) => {
+  return `/api/blurbs/${id}/vote`;
+};
+
+export const unvoteBlurb = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Blurb> => {
+  return customFetch<Blurb>(getUnvoteBlurbUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getUnvoteBlurbMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof unvoteBlurb>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof unvoteBlurb>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["unvoteBlurb"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof unvoteBlurb>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return unvoteBlurb(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UnvoteBlurbMutationResult = NonNullable<
+  Awaited<ReturnType<typeof unvoteBlurb>>
+>;
+
+export type UnvoteBlurbMutationError = ErrorType<void>;
+
+/**
+ * @summary Remove your upvote from an Expert Blurb
+ */
+export const useUnvoteBlurb = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof unvoteBlurb>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof unvoteBlurb>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getUnvoteBlurbMutationOptions(options));
+};
 
 /**
  * @summary Has the requester already submitted a survey for this Arena?

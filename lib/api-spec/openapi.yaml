@@ -28,6 +28,8 @@ tags:
     description: Master Architect "Offer Slab" CMS (Hosted Menu)
   - name: feed
     description: Food content scrolling — discover surface for new Architects
+  - name: blurbs
+    description: PDF#4 §2 — 7-word "Expert Blurbs" + Community Wisdom voting
 paths:
   /healthz:
     get:
@@ -449,6 +451,20 @@ paths:
       operationId: getFeed
       tags: [feed]
       summary: Food content scrolling — recent public Arenas
+      parameters:
+        - name: category
+          in: query
+          required: false
+          description: PDF#4 §3 — filter feed to one of the six universal categories.
+          schema:
+            $ref: "#/components/schemas/Category"
+        - name: sort
+          in: query
+          required: false
+          description: PDF#4 §2 — `trending` orders by Entry Velocity (subs/hr last 6h); `fresh` is newest-first (default).
+          schema:
+            type: string
+            enum: [trending, fresh]
       responses:
         "200":
           description: Feed
@@ -456,6 +472,92 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GetFeedResponse"
+
+  /challenges/{id}/blurbs:
+    get:
+      operationId: listBlurbs
+      tags: [blurbs]
+      summary: Expert Blurbs ranked by community vote (top one is "Community Wisdom")
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Blurbs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListBlurbsResponse"
+    post:
+      operationId: createBlurb
+      tags: [blurbs]
+      summary: Add a 7-word community wisdom blurb (one per arena per author)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBlurbBody"
+      responses:
+        "201":
+          description: Created blurb
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Blurb"
+        "400":
+          description: Invalid (over 7 words, blocked by moderation, or duplicate)
+        "403":
+          description: Cannot blurb on a private feud you don't have access to
+
+  /blurbs/{id}/vote:
+    post:
+      operationId: voteBlurb
+      tags: [blurbs]
+      summary: Upvote an Expert Blurb (Elite voters carry 5x weight)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Voted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Blurb"
+        "404":
+          description: Blurb not found
+    delete:
+      operationId: unvoteBlurb
+      tags: [blurbs]
+      summary: Remove your upvote from an Expert Blurb
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Vote removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Blurb"
+        "404":
+          description: Blurb not found
 
   /challenges/{id}/survey:
     get:
@@ -569,6 +671,17 @@ components:
         nextTierRemaining:
           type: integer
           description: How many more referrals to unlock the next tier (0 if at top).
+        isElite:
+          type: boolean
+          description: >
+            PDF#4 §4 — FineFeud Elite tier. True when proArchitect or proUntil > now.
+            Unlocks 5x voting power, unlimited weekly battles, Top-100 leaderboard
+            visibility, and Pro prep details on every Arena.
+        weeklyArenasFounded:
+          type: integer
+          description: >
+            Arenas this user has founded in the last 7 days. Used to enforce the
+            free-tier weekly cap (1/week unless Elite).
         createdAt:
           type: string
           format: date-time
@@ -588,6 +701,8 @@ components:
         - referralCount
         - nextTier
         - nextTierRemaining
+        - isElite
+        - weeklyArenasFounded
         - createdAt
 
     Badge:
@@ -667,6 +782,19 @@ components:
         - thumbnailUrl
         - createdAt
 
+    Category:
+      type: string
+      description: >
+        PDF#4 §3 — Universal no-overlap category taxonomy. Each Arena lands
+        in exactly one bucket; trending status is computed per-category.
+      enum:
+        - plant_based
+        - high_protein
+        - budget_fix
+        - time_saver
+        - global_fusion
+        - dessert_lab
+
     CreateSourceLinkBody:
       type: object
       properties:
@@ -677,6 +805,8 @@ components:
         visibility:
           type: string
           enum: [public, private]
+        category:
+          $ref: "#/components/schemas/Category"
       required:
         - url
 
@@ -816,6 +946,17 @@ components:
           type: integer
         voteCount:
           type: integer
+        category:
+          $ref: "#/components/schemas/Category"
+        entryVelocity:
+          type: number
+          description: PDF#4 §2 — submissions per hour over the last 6 hours. Drives "Trending" sort.
+        topBlurbBody:
+          type: ["string", "null"]
+          description: Highest-voted Expert Blurb body (≤7 words) — the "Community Wisdom" headline.
+        topBlurbVotes:
+          type: integer
+          description: Vote count of the top Expert Blurb (0 when none).
         sourceLink:
           $ref: "#/components/schemas/SourceLink"
         createdAt:
@@ -841,6 +982,10 @@ components:
         - coverImage
         - submissionCount
         - voteCount
+        - category
+        - entryVelocity
+        - topBlurbBody
+        - topBlurbVotes
         - sourceLink
         - createdAt
 
@@ -893,6 +1038,15 @@ components:
           type: integer
         voteCount:
           type: integer
+        category:
+          $ref: "#/components/schemas/Category"
+        entryVelocity:
+          type: number
+          description: PDF#4 §2 — submissions per hour over the last 6 hours.
+        topBlurbBody:
+          type: ["string", "null"]
+        topBlurbVotes:
+          type: integer
         sourceLink:
           $ref: "#/components/schemas/SourceLink"
         submissions:
@@ -926,6 +1080,10 @@ components:
         - coverImage
         - submissionCount
         - voteCount
+        - category
+        - entryVelocity
+        - topBlurbBody
+        - topBlurbVotes
         - sourceLink
         - submissions
         - leaderboard
@@ -1296,6 +1454,15 @@ components:
         phase:
           type: string
           enum: [pending, prep, voting, outcome, closed]
+        category:
+          $ref: "#/components/schemas/Category"
+        entryVelocity:
+          type: number
+          description: Submissions per hour over the last 6 hours.
+        topBlurbBody:
+          type: ["string", "null"]
+        topBlurbVotes:
+          type: integer
         createdAt:
           type: string
           format: date-time
@@ -1312,6 +1479,10 @@ components:
         - voteCount
         - submissionCount
         - phase
+        - category
+        - entryVelocity
+        - topBlurbBody
+        - topBlurbVotes
         - createdAt
 
     GetFeedResponse:
@@ -1321,6 +1492,63 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FeedItem"
+      required:
+        - items
+
+    Blurb:
+      type: object
+      description: PDF#4 §2 — 7-word "Expert Blurb" attached to a single Arena.
+      properties:
+        id:
+          type: integer
+        challengeId:
+          type: integer
+        authorUserId:
+          type: string
+        authorDisplayName:
+          type: string
+        body:
+          type: string
+        voteCount:
+          type: integer
+        hasVoted:
+          type: boolean
+          description: Did the requester upvote this blurb?
+        myWeight:
+          type: integer
+          description: 1 for free voters, 5 for Elite. 0 when hasVoted is false.
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - challengeId
+        - authorUserId
+        - authorDisplayName
+        - body
+        - voteCount
+        - hasVoted
+        - myWeight
+        - createdAt
+
+    CreateBlurbBody:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: Up to 7 words. Server-validated; runs through AI moderation.
+      required:
+        - body
+
+    ListBlurbsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Blurb"
       required:
         - items
 

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Navbar } from "@/components/layout/navbar";
+import { I18nProvider } from "@/lib/i18n";
 import Home from "@/pages/home";
 import ChallengeDetail from "@/pages/challenge";
 import Leaderboard from "@/pages/leaderboard";
@@ -75,12 +76,14 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <I18nProvider>
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
           <Router />
         </WouterRouter>
         <Toaster />
       </TooltipProvider>
+      </I18nProvider>
     </QueryClientProvider>
   );
 }

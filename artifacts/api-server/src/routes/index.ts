@@ -10,6 +10,7 @@ import surveysRouter from "./surveys";
 import referralsRouter from "./referrals";
 import offersRouter from "./offers";
 import feedRouter from "./feed";
+import blurbsRouter from "./blurbs";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(surveysRouter);
 router.use(referralsRouter);
 router.use(offersRouter);
 router.use(feedRouter);
+router.use(blurbsRouter);
 
 export default router;

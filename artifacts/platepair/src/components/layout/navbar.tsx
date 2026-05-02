@@ -1,12 +1,21 @@
 import { Link, useLocation } from "wouter";
-import { Salad, Trophy, Award, Menu, Sparkles, Crown, LayoutDashboard, Flame } from "lucide-react";
+import {
+  Salad, Trophy, Award, Menu, Sparkles, Crown, LayoutDashboard, Flame, Globe,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useGetMe } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
+import { useI18n, LOCALES, type Locale } from "@/lib/i18n";
+import {
+  Popover, PopoverContent, PopoverTrigger,
+} from "@/components/ui/popover";
+
+const LOCALE_LABEL: Record<Locale, string> = { en: "English", es: "Español" };
 
 export function Navbar() {
   const { data: user } = useGetMe();
   const [location] = useLocation();
+  const { t, locale, setLocale } = useI18n();
   const showArchitectLink = !!user && (user.proArchitect || user.referralCount > 0);
 
   function navLinkClass(path: string) {
@@ -30,28 +39,72 @@ export function Navbar() {
 
         <nav className="hidden md:flex items-center gap-7">
           <Link href="/feed" className={navLinkClass("/feed")} data-testid="nav-feed">
-            <Flame className="w-4 h-4" /> Feed
+            <Flame className="w-4 h-4" /> {t("nav.feed")}
           </Link>
           <Link href="/leaderboard" className={navLinkClass("/leaderboard")}>
-            <Trophy className="w-4 h-4" /> Leaderboard
+            <Trophy className="w-4 h-4" /> {t("nav.leaderboard")}
           </Link>
           <Link href="/winners" className={navLinkClass("/winners")}>
-            <Award className="w-4 h-4" /> Daily Winners
+            <Award className="w-4 h-4" /> {t("nav.winners")}
           </Link>
           {showArchitectLink && (
             <Link href="/architect" className={navLinkClass("/architect")} data-testid="nav-architect">
-              <LayoutDashboard className="w-4 h-4" /> Architect
+              <LayoutDashboard className="w-4 h-4" /> {t("nav.architect")}
             </Link>
           )}
         </nav>
 
         <div className="flex items-center gap-3">
+          {/* PDF#4 §6 — Globe i18n toggle. Popover keeps the nav clean
+              while still being a one-click change. */}
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="rounded-full"
+                aria-label={t("locale.label")}
+                data-testid="locale-toggle"
+              >
+                <Globe className="w-4 h-4" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-44 p-1.5">
+              <p className="px-2 py-1 text-[10px] font-eyebrow text-muted-foreground">
+                {t("locale.label")}
+              </p>
+              {LOCALES.map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  onClick={() => setLocale(l)}
+                  data-testid={`locale-${l}`}
+                  className={cn(
+                    "w-full text-left rounded-md px-2 py-1.5 text-sm flex items-center justify-between hover:bg-secondary",
+                    locale === l && "bg-secondary font-semibold",
+                  )}
+                >
+                  <span>{LOCALE_LABEL[l]}</span>
+                  <span className="font-mono text-[10px] text-muted-foreground uppercase">{l}</span>
+                </button>
+              ))}
+            </PopoverContent>
+          </Popover>
           <Button variant="ghost" size="icon" className="md:hidden">
             <Menu className="w-5 h-5" />
           </Button>
           {user ? (
             <div className="flex items-center gap-3">
-              {user.masterArchitect ? (
+              {user.isElite && (
+                <span
+                  data-testid="badge-elite"
+                  title={t("elite.badge")}
+                  className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-gradient-to-r from-amber-500/20 to-orange-500/20 text-amber-700 border border-amber-500/40 font-eyebrow text-[10px]"
+                >
+                  <Sparkles className="w-3 h-3" /> {t("elite.badge")}
+                </span>
+              )}
+              {!user.isElite && user.masterArchitect ? (
                 <span
                   data-testid="badge-master-architect"
                   title="Master Architect — Hosted Menu unlocked"
@@ -60,7 +113,7 @@ export function Navbar() {
                   <Crown className="w-3 h-3" />
                   Master Architect
                 </span>
-              ) : user.proArchitect && (
+              ) : !user.isElite && user.proArchitect ? (
                 <span
                   data-testid="badge-pro-architect"
                   title="Pro Architect — your Arena reached the Tri-Role"
@@ -69,11 +122,7 @@ export function Navbar() {
                   <Sparkles className="w-3 h-3" />
                   Pro Architect
                 </span>
-              )}
-              {/* Only architects (proArchitect or any referrals) get the
-                  chip-as-link to their dashboard. Brand-new users see a plain
-                  identity chip to avoid pointing them at a mostly-empty
-                  surface. */}
+              ) : null}
               {showArchitectLink ? (
                 <Link
                   href="/architect"

@@ -1,9 +1,11 @@
-import { useGetUserLeaderboard } from "@workspace/api-client-react";
+import { useGetUserLeaderboard, useGetMe } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Crown, Medal, Award, Trophy, Sparkles, ChefHat } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
+import { LockedTease } from "@/components/locked-tease";
 
 function rankBadge(rank: number) {
   if (rank === 1) return { icon: <Crown className="w-6 h-6" />, ring: "ring-amber-500/50 bg-amber-500/10 text-amber-600" };
@@ -12,8 +14,18 @@ function rankBadge(rank: number) {
   return null;
 }
 
+// PDF#4 §4 — Top-100 conversion engine. Non-Elite users see the top 3
+// in full, then a blurred LockedTease that signals "the rest is behind
+// FineFeud Elite". Elite users see all rows.
 export default function Leaderboard() {
+  const { t } = useI18n();
   const { data, isLoading } = useGetUserLeaderboard();
+  const { data: me } = useGetMe();
+  const isElite = !!me?.isElite;
+
+  const visible = data ?? [];
+  const unlocked = isElite ? visible.slice(0, 100) : visible.slice(0, 3);
+  const teasedCount = isElite ? 0 : Math.max(0, visible.length - 3);
 
   return (
     <div className="container mx-auto px-4 py-12 max-w-3xl">
@@ -21,9 +33,11 @@ export default function Leaderboard() {
         <div className="inline-flex w-14 h-14 rounded-2xl bg-primary/10 items-center justify-center mb-4">
           <Trophy className="w-7 h-7 text-primary" />
         </div>
-        <span className="font-eyebrow text-[11px] text-primary">Top Chefs</span>
-        <h1 className="font-display font-semibold text-4xl md:text-5xl tracking-tight mt-2">Global Leaderboard</h1>
-        <p className="text-muted-foreground mt-3">The cooks who keep showing up — and winning.</p>
+        <span className="font-eyebrow text-[11px] text-primary">{t("leaderboard.title")}</span>
+        <h1 className="font-display font-semibold text-4xl md:text-5xl tracking-tight mt-2">
+          Global Leaderboard
+        </h1>
+        <p className="text-muted-foreground mt-3">{t("leaderboard.subtitle")}</p>
       </div>
 
       {isLoading ? (
@@ -36,15 +50,15 @@ export default function Leaderboard() {
           <p className="text-muted-foreground">No cooks yet. Be the first to claim the throne.</p>
         </Card>
       ) : (
-        <div className="space-y-3">
-          {data.map((u) => {
+        <div className="space-y-3" data-testid="leaderboard-list">
+          {unlocked.map((u) => {
             const badge = rankBadge(u.rank);
             const isPodium = u.rank <= 3;
             return (
               <Card key={u.userId} className={cn(
                 "border transition-all hover:recipe-shadow",
                 isPodium && "border-primary/30 recipe-shadow",
-              )}>
+              )} data-testid={`leaderboard-row-${u.rank}`}>
                 <CardContent className="p-4 flex items-center gap-4">
                   <div className={cn(
                     "w-14 h-14 rounded-2xl flex items-center justify-center font-display font-semibold text-xl shrink-0",
@@ -81,6 +95,8 @@ export default function Leaderboard() {
               </Card>
             );
           })}
+
+          {teasedCount > 0 && <LockedTease count={teasedCount} />}
         </div>
       )}
     </div>

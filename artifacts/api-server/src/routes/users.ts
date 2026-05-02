@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { db, usersTable, userBadgesTable, challengesTable } from "@workspace/db";
 import { eq, inArray, desc, and, sql } from "drizzle-orm";
 import { GetMeResponse, GetUserLeaderboardResponse } from "@workspace/api-zod";
+import { isElite, getWeeklyArenasFounded } from "../lib/elite";
 
 const router: IRouter = Router();
 
@@ -34,6 +35,12 @@ router.get("/users/me", async (req, res): Promise<void> => {
   const { nextTierGap } = await import("../lib/referrals");
   const tier = nextTierGap(user.referralCount);
 
+  // PDF#4 §4 — Elite + weekly cap surface. Compute server-side so the UI
+  // never has to know the policy: it just renders the badge or the
+  // upgrade prompt off these flags.
+  const eliteFlag = isElite(user);
+  const weeklyArenasFounded = await getWeeklyArenasFounded(user.id);
+
   res.json(
     GetMeResponse.parse({
       id: user.id,
@@ -50,6 +57,8 @@ router.get("/users/me", async (req, res): Promise<void> => {
       referralCount: user.referralCount,
       nextTier: tier.nextTier,
       nextTierRemaining: tier.remaining,
+      isElite: eliteFlag,
+      weeklyArenasFounded,
       badges: badges.map((b) => ({
         id: b.badgeId,
         name: b.badgeName,
@@ -61,12 +70,23 @@ router.get("/users/me", async (req, res): Promise<void> => {
   );
 });
 
-router.get("/users/leaderboard", async (_req, res): Promise<void> => {
+router.get("/users/leaderboard", async (req, res): Promise<void> => {
+  // PDF#4 §4 — server-enforced Elite gate. Non-Elite callers ONLY ever
+  // receive the top 3 rows; Elite get up to 100. The frontend tease is a
+  // UX hint, not a security boundary — the API can never expose ranks
+  // 4-100 to free users.
+  const [me] = await db
+    .select({ proArchitect: usersTable.proArchitect, proUntil: usersTable.proUntil })
+    .from(usersTable)
+    .where(eq(usersTable.id, req.userId))
+    .limit(1);
+  const elite = isElite(me ?? null);
+  const limit = elite ? 100 : 3;
   const rows = await db
     .select()
     .from(usersTable)
     .orderBy(desc(usersTable.points), desc(usersTable.winCount))
-    .limit(20);
+    .limit(limit);
 
   const userIds = rows.map((u) => u.id);
   const badges = userIds.length

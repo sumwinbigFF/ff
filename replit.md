@@ -36,6 +36,17 @@ The project is structured as a pnpm monorepo using Node.js 24 and TypeScript 5.9
 - **Leaderboards**: Top 3 submissions per challenge and daily winners are available via specific API endpoints.
 - **Badges**: Badges like `FIRST_PLATE`, `BUDGET_KING` are re-evaluated after each submission.
 
+**PDF#4 — Arena, Voting & Conversion Engine:**
+- **Categories**: 6 universal taxonomy values (`plant_based`, `high_protein`, `budget_fix`, `time_saver`, `global_fusion`, `dessert_lab`) attached to every `source_link`. Default `global_fusion`. Surfaced as a chip strip on `/feed` and the paste-link form on `/`.
+- **Buzz Feed**: `/feed?sort=trending` orders by Entry Velocity = (submissions in last 6h ÷ 6). `?category=` filters by taxonomy. Each card surfaces a flame badge ≥3 subs/hr and the top-voted "Community Wisdom" 1-liner if any.
+- **Expert Blurbs** (`expert_blurbs` + `expert_blurb_votes`): per-arena 7-word "Community Wisdom" hot-takes. UNIQUE(challenge_id, author_user_id) — one blurb per user per arena. Voted up by anyone with arena access; vote count is denormalised onto `expert_blurbs.vote_count` via an atomic `UPDATE … SET vote_count = (SELECT SUM(weight) …)` to avoid read-then-write races. Renders on `pages/challenge.tsx` once `livePhase ≥ prep`.
+- **FineFeud Elite tier** (uses existing `users.proArchitect` / `proUntil` flags, exposed as `isElite`):
+  - **5× voting power** — `votes.weight` and `expert_blurb_votes.weight` are stamped (1 free, 5 Elite) at vote time. All ranking/leaderboard/cover-image queries `SUM(weight)`.
+  - **Free-tier weekly cap** — `FREE_TIER_WEEKLY_ARENA_CAP=1`. Non-Elite founders trying to start a 2nd arena within 7 days get HTTP 402 with an upgrade prompt.
+  - **Top-100 leaderboard** — `/api/users/leaderboard` returns `limit=3` for non-Elite, `limit=100` for Elite. The lock is server-enforced — non-Elite calls cannot read ranks 4-100. The frontend `LockedTease` component is a UX hint, not the security boundary.
+- **AI Moderation** (`lib/moderation.ts`): regex prefilter + `gpt-5-nano` via the Replit AI integrations proxy. Applied to `POST /source-links` (prompt+title), `POST /challenges/:id/blurbs`, and best-effort to display name changes. Falls open on outage so a downed proxy never hard-blocks users.
+- **i18n** (`lib/i18n.tsx`): English/Spanish dictionaries covering nav, category labels, and key prompts. Persisted to `localStorage.ff_locale`. Globe button popover in the navbar toggles locale; `<I18nProvider>` wraps the app inside `QueryClientProvider`.
+
 **Battle Lifecycle (Pending → Prep → Voting → Outcome):**
 - Phases are derived programmatically from `triRoleCompleteAt`, `startAt`, and `endAt`. Submissions are only accepted during 'prep', and votes during 'voting'.
 - Frontend uses `useLivePhase()` hook for real-time UI updates every 30 seconds.

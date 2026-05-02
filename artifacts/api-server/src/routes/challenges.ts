@@ -139,6 +139,21 @@ router.get("/challenges/:id", async (req, res): Promise<void> => {
   const coverImage =
     leaderboard[0]?.mediaUrl ?? submissions[0]?.mediaUrl ?? row.source_links.thumbnailUrl ?? null;
 
+  // PDF#4 §2 — Entry Velocity (subs/hour over last 6h) + top "Community
+  // Wisdom" blurb. Two cheap SQL aggregates side-by-side so we don't
+  // round-trip three times for one card.
+  const sixHoursAgo = new Date(Date.now() - 6 * 60 * 60 * 1000);
+  const recentSubs = submissions.filter(
+    (s) => new Date(s.createdAt).getTime() >= sixHoursAgo.getTime(),
+  ).length;
+  const entryVelocity = recentSubs / 6;
+  const [topBlurb] = await db
+    .select({ body: sql<string>`body`, votes: sql<number>`vote_count` })
+    .from(sql`expert_blurbs`)
+    .where(sql`challenge_id = ${params.data.id}`)
+    .orderBy(sql`vote_count DESC, created_at ASC`)
+    .limit(1);
+
   const { prepEndAt, voteEndAt } = lifecycleDates(row.challenges.startAt, row.challenges.endAt);
   const phase = computePhase(
     row.challenges.startAt,
@@ -174,6 +189,10 @@ router.get("/challenges/:id", async (req, res): Promise<void> => {
       coverImage,
       submissionCount,
       voteCount,
+      category: row.source_links.category,
+      entryVelocity,
+      topBlurbBody: topBlurb?.body ?? null,
+      topBlurbVotes: Number(topBlurb?.votes ?? 0),
       sourceLink: {
         id: row.source_links.id,
         url: row.source_links.url,

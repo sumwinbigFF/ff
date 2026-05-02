@@ -4,6 +4,7 @@ import { eq, and, sql } from "drizzle-orm";
 import { ToggleVoteParams, ToggleVoteResponse } from "@workspace/api-zod";
 import { computePhase } from "../lib/lifecycle";
 import { canAccessChallenge } from "../lib/privateAccess";
+import { voteWeightFor } from "../lib/elite";
 
 const router: IRouter = Router();
 
@@ -56,22 +57,32 @@ router.post("/submissions/:submissionId/vote", async (req, res): Promise<void> =
     return;
   }
 
+  // PDF#4 §4 — pre-fetch voter Elite state outside the tx so the weight
+  // (1 free, 5 Elite) is stamped into the vote row and used for the
+  // author's point payout in the same atomic step.
+  const [voter] = await db
+    .select({ proArchitect: usersTable.proArchitect, proUntil: usersTable.proUntil })
+    .from(usersTable)
+    .where(eq(usersTable.id, req.userId))
+    .limit(1);
+  const weight = voteWeightFor(voter ?? null);
+
   const result = await db.transaction(async (tx) => {
     const inserted = await tx
       .insert(votesTable)
-      .values({ submissionId: params.data.submissionId, userId: req.userId })
+      .values({ submissionId: params.data.submissionId, userId: req.userId, weight })
       .onConflictDoNothing()
-      .returning({ id: votesTable.id });
+      .returning({ id: votesTable.id, weight: votesTable.weight });
 
     let voted: boolean;
     if (inserted.length > 0) {
-      // PDF#2 spec §2 + §5: "Phase 2 (Vote/Duel): Points awarded for active
-      // voting." Voter gets +2 for engaging; submission author still gets +1
-      // for receiving the vote. Both awards live in the same transaction as
-      // the vote insert so the points and the vote can never disagree.
+      // PDF#2 §2/§5 + PDF#4 §4: author award is +weight (1 free, 5 Elite),
+      // voter still gets the flat +2 engagement reward (Elite voting weight
+      // does NOT inflate the voter's own ladder progression).
+      const grantedWeight = inserted[0].weight ?? weight;
       await tx
         .update(usersTable)
-        .set({ points: sql`${usersTable.points} + 1` })
+        .set({ points: sql`${usersTable.points} + ${grantedWeight}` })
         .where(eq(usersTable.id, row.submission.userId));
       await tx
         .update(usersTable)
@@ -85,13 +96,14 @@ router.post("/submissions/:submissionId/vote", async (req, res): Promise<void> =
           eq(votesTable.submissionId, params.data.submissionId),
           eq(votesTable.userId, req.userId),
         ))
-        .returning({ id: votesTable.id });
+        .returning({ id: votesTable.id, weight: votesTable.weight });
       if (deleted.length > 0) {
+        const refund = deleted[0].weight ?? weight;
         // Symmetric refund — clamp at 0 so a user can never go negative even
         // if they un-vote after admin point adjustments.
         await tx
           .update(usersTable)
-          .set({ points: sql`GREATEST(0, ${usersTable.points} - 1)` })
+          .set({ points: sql`GREATEST(0, ${usersTable.points} - ${refund})` })
           .where(eq(usersTable.id, row.submission.userId));
         await tx
           .update(usersTable)
