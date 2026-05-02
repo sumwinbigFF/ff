@@ -11,7 +11,19 @@ import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
 
-const LOCALE_LABEL: Record<Locale, string> = { en: "English", es: "Español" };
+// Each label written in its own language so the picker is instantly
+// recognizable to a speaker even before they switch.
+const LOCALE_LABEL: Record<Locale, string> = {
+  en: "English",
+  es: "Español",
+  fr: "Français",
+  it: "Italiano",
+  zh: "中文",
+  ja: "日本語",
+  hi: "हिन्दी",
+  ar: "العربية",
+  pt: "Português",
+};
 
 export function Navbar() {
   const { data: user } = useGetMe();
@@ -73,7 +85,7 @@ export function Navbar() {
                 <Globe className="w-4 h-4" />
               </Button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-44 p-1.5">
+            <PopoverContent align="end" className="w-48 p-1.5 max-h-80 overflow-y-auto">
               <p className="px-2 py-1 text-[10px] font-eyebrow text-muted-foreground">
                 {t("locale.label")}
               </p>
