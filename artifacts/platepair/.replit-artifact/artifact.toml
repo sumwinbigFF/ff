@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "PlatePair Food"
+title = "FineFeud"
 version = "1.0.0"
 id = "artifacts/platepair"
 router = "path"

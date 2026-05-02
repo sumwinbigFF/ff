@@ -24,7 +24,7 @@ The project is structured as a pnpm monorepo using Node.js 24 and TypeScript 5.9
 - **Build Tool**: esbuild (CJS bundle)
 
 **FineFeud Application Architecture:**
-- **Frontend**: React, Vite, wouter for routing, TanStack Query, and shadcn/ui. Located in `artifacts/platepair`.
+- **Frontend**: React, Vite, wouter for routing, TanStack Query, and shadcn/ui. Lives in `artifacts/platepair/` — the directory slug is the legacy name and is kept for stability (renaming would force a workflow + lockfile + artifact-id rewrite for zero user-visible benefit). The product brand everywhere user-facing is **FineFeud**.
 - **Backend**: Express 5 API, served at `/api` from `artifacts/api-server`.
 - **Authentication**: Anonymous sessions using an `ff_uid` cookie; users are auto-created on first request.
 - **Database Schema**: Key tables include `users`, `user_badges`, `source_links`, `challenges`, `submissions`, `votes`, `arena_surveys`, `referrals`, and `offers`.
