@@ -153,3 +153,33 @@ on every Arena, one `/planner` dashboard, no clunk.
     **Eclair ($10)** upsell tiles for non-Elite users — actual Stripe
     wiring is deferred (CTAs marked "Coming soon").
 - i18n: planner/vibe/elite strings in EN + ES.
+
+## Ongoing-Cost Feature Strategy (Trial-Then-Tier)
+
+When a feature requires an ongoing per-call cost (e.g. Facebook Graph
+API for auto-thumbnails, OpenAI moderation overage, premium weather
+tiers), default it to the **cheapest or zero-cost form** in the free
+preview surface — never burn margin on every visitor.
+
+If post-launch metrics show the paid form is **high-converting** (i.e.
+exposure to it materially lifts free→Elite upgrade rate or session
+depth), graduate it as follows:
+
+1. **Place the paid form behind FineFeud Elite.** This is the default
+   home for any feature whose marginal cost is non-zero.
+2. **Give every first-time user 7 days of free access** to the paid
+   form — long enough to feel the difference, short enough that the
+   per-user cost stays bounded. Track entitlement on `users` (e.g.
+   `trial_started_at` / `trial_feature_keys`).
+3. **After the trial expires**, the free tier drops back to the
+   cheapest or no-cost form (placeholder thumbnail, basic vibe report,
+   etc.) — the user keeps the full app, just the premium garnish goes.
+4. **Only proceed to keep the paid path** if the trial cohort's
+   conversion-to-Elite rate clears the unit-economics bar (rule of
+   thumb: payback on trial cost within 60 days). If not, retire the
+   paid form and stay on the free fallback.
+
+Concrete first candidate: Facebook Graph API auto-thumbnails for FB
+Reels Arenas. Today FB cards show the placeholder; if A/B testing
+shows real thumbnails lift founder→participant pickup, run the
+trial-then-tier playbook above.
