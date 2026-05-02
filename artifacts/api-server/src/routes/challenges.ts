@@ -17,6 +17,7 @@ import {
   getChallengeLeaderboard,
   refreshChallengeStatuses,
 } from "../lib/challengeQueries";
+import { lifecycleDates, computePhase } from "../lib/lifecycle";
 
 const router: IRouter = Router();
 
@@ -108,6 +109,9 @@ router.get("/challenges/:id", async (req, res): Promise<void> => {
   const coverImage =
     leaderboard[0]?.mediaUrl ?? submissions[0]?.mediaUrl ?? row.source_links.thumbnailUrl ?? null;
 
+  const { prepEndAt, voteEndAt } = lifecycleDates(row.challenges.startAt, row.challenges.endAt);
+  const phase = computePhase(row.challenges.startAt, row.challenges.endAt, row.challenges.status);
+
   res.json(
     GetChallengeResponse.parse({
       id: row.challenges.id,
@@ -116,6 +120,9 @@ router.get("/challenges/:id", async (req, res): Promise<void> => {
       prompt: row.challenges.prompt,
       startAt: row.challenges.startAt,
       endAt: row.challenges.endAt,
+      prepEndAt,
+      voteEndAt,
+      phase,
       status: row.challenges.status,
       sponsorName: row.challenges.sponsorName,
       sponsorUrl: row.challenges.sponsorUrl,

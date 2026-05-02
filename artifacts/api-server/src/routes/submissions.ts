@@ -9,6 +9,7 @@ import {
 } from "@workspace/api-zod";
 import { getSubmissionsWithVotes, refreshChallengeStatuses } from "../lib/challengeQueries";
 import { evaluateUserBadges, updateStreak } from "../lib/badges";
+import { computePhase } from "../lib/lifecycle";
 
 const router: IRouter = Router();
 
@@ -42,19 +43,20 @@ router.post("/challenges/:challengeId/submissions", async (req, res): Promise<vo
   // maxSubmissionsPerUser cap.
   const txResult = await db.transaction(async (tx) => {
     const lockRows = await tx.execute<{
-      id: number; status: string; end_at: Date; max_submissions_per_user: number | null;
+      id: number; status: string; start_at: Date; end_at: Date; max_submissions_per_user: number | null;
     }>(sql`
-      SELECT id, status, end_at, max_submissions_per_user
+      SELECT id, status, start_at, end_at, max_submissions_per_user
       FROM challenges
       WHERE id = ${params.data.challengeId}
       FOR UPDATE
     `);
     const challenge = (lockRows as unknown as {
-      rows: { id: number; status: string; end_at: Date; max_submissions_per_user: number | null }[];
+      rows: { id: number; status: string; start_at: Date; end_at: Date; max_submissions_per_user: number | null }[];
     }).rows[0];
     if (!challenge) return { kind: "notFound" as const };
-    if (challenge.status !== "active" || new Date(challenge.end_at).getTime() <= Date.now()) {
-      return { kind: "closed" as const };
+    const phase = computePhase(new Date(challenge.start_at), new Date(challenge.end_at), challenge.status);
+    if (phase !== "prep") {
+      return { kind: "wrongPhase" as const, phase };
     }
     if (challenge.max_submissions_per_user != null) {
       const [{ existing }] = await tx
@@ -84,8 +86,12 @@ router.post("/challenges/:challengeId/submissions", async (req, res): Promise<vo
     res.status(404).json({ error: "Challenge not found" });
     return;
   }
-  if (txResult.kind === "closed") {
-    res.status(400).json({ error: "This battle is over." });
+  if (txResult.kind === "wrongPhase") {
+    const reason =
+      txResult.phase === "voting" ? "Cooking is closed — this arena is in the Voting phase."
+      : txResult.phase === "outcome" ? "Cooking is closed — this arena is in the Outcome phase."
+      : "This battle is over.";
+    res.status(400).json({ error: reason });
     return;
   }
   if (txResult.kind === "limit") {

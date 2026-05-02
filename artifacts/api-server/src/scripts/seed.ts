@@ -22,15 +22,25 @@ const SOURCE_LINKS = [
   { url: "https://www.instagram.com/reel/Cdef456/", platform: "instagram", title: "Crispy Birria Tacos" },
 ];
 
+// Distribute challenges across all phases of the 144h lifecycle:
+//   Prep    : 0–60h   from start
+//   Voting  : 60–120h
+//   Outcome : 120–144h
+//   Closed  : end_at < now
 const CHALLENGES: Array<{
-  srcIdx: number; title: string; prompt: string; hoursFromNow: number;
+  srcIdx: number; title: string; prompt: string;
+  startHoursAgo: number; endHoursFromNow: number;
   sponsorName?: string; sponsorUrl?: string; maxSubmissionsPerUser?: number;
 }> = [
-  { srcIdx: 0, title: "$5 Smashburger Showdown", prompt: "Recreate the smashburger hack — keep it under $5. Photo of your final plate.", hoursFromNow: 36 },
-  { srcIdx: 1, title: "$10 Dinner Challenge", prompt: "Cook a full dinner for two with HelloFresh-style ingredients. Stay under $10.", hoursFromNow: 24, sponsorName: "HelloFresh", sponsorUrl: "https://www.hellofresh.com/", maxSubmissionsPerUser: 1 },
-  { srcIdx: 2, title: "Hot Honey Chicken Faceoff", prompt: "Crispy chicken, hot honey, your twist. Plate it like a magazine cover.", hoursFromNow: 12 },
-  { srcIdx: 3, title: "60-Second Ramen Remix", prompt: "Spicy ramen, your way. Add one unexpected ingredient.", hoursFromNow: -8 },
-  { srcIdx: 4, title: "Birria Taco Cheese-Pull Challenge", prompt: "Get the cheese pull, get the consomé. Best plate wins.", hoursFromNow: -24 },
+  // PREP — started 12h ago, 132h left → ~8% in (prep)
+  { srcIdx: 0, title: "$5 Smashburger Showdown", prompt: "Recreate the smashburger hack — keep it under $5. Photo of your final plate.", startHoursAgo: 12, endHoursFromNow: 132 },
+  // VOTING — started 80h ago, 64h left → ~56% in (voting). Sponsored arena.
+  { srcIdx: 1, title: "$10 Dinner Challenge", prompt: "Cook a full dinner for two with HelloFresh-style ingredients. Stay under $10.", startHoursAgo: 80, endHoursFromNow: 64, sponsorName: "HelloFresh", sponsorUrl: "https://www.hellofresh.com/", maxSubmissionsPerUser: 1 },
+  // OUTCOME — started 130h ago, 14h left → ~90% in (outcome)
+  { srcIdx: 2, title: "Hot Honey Chicken Faceoff", prompt: "Crispy chicken, hot honey, your twist. Plate it like a magazine cover.", startHoursAgo: 130, endHoursFromNow: 14 },
+  // CLOSED
+  { srcIdx: 3, title: "60-Second Ramen Remix", prompt: "Spicy ramen, your way. Add one unexpected ingredient.", startHoursAgo: 200, endHoursFromNow: -56 },
+  { srcIdx: 4, title: "Birria Taco Cheese-Pull Challenge", prompt: "Get the cheese pull, get the consomé. Best plate wins.", startHoursAgo: 220, endHoursFromNow: -76 },
 ];
 
 const SUBMISSION_DATA = [
@@ -83,9 +93,9 @@ async function main() {
   const challengeIds: number[] = [];
   const now = new Date();
   for (const c of CHALLENGES) {
-    const startAt = new Date(now.getTime() - 12 * 60 * 60 * 1000);
-    const endAt = new Date(now.getTime() + c.hoursFromNow * 60 * 60 * 1000);
-    const status = c.hoursFromNow > 0 ? "active" : "closed";
+    const startAt = new Date(now.getTime() - c.startHoursAgo * 60 * 60 * 1000);
+    const endAt = new Date(now.getTime() + c.endHoursFromNow * 60 * 60 * 1000);
+    const status = c.endHoursFromNow > 0 ? "active" : "closed";
     const [row] = await db.insert(challengesTable).values({
       sourceLinkId: sourceLinkIds[c.srcIdx],
       title: c.title,

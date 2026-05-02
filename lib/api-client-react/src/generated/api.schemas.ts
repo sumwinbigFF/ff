@@ -65,6 +65,16 @@ export interface CreateSourceLinkBody {
   title?: string | null;
 }
 
+export type ChallengeWithStatsPhase =
+  (typeof ChallengeWithStatsPhase)[keyof typeof ChallengeWithStatsPhase];
+
+export const ChallengeWithStatsPhase = {
+  prep: "prep",
+  voting: "voting",
+  outcome: "outcome",
+  closed: "closed",
+} as const;
+
 export type ChallengeWithStatsStatus =
   (typeof ChallengeWithStatsStatus)[keyof typeof ChallengeWithStatsStatus];
 
@@ -79,7 +89,10 @@ export interface ChallengeWithStats {
   title: string;
   prompt: string;
   startAt: string;
+  prepEndAt: string;
+  voteEndAt: string;
   endAt: string;
+  phase: ChallengeWithStatsPhase;
   status: ChallengeWithStatsStatus;
   /** @nullable */
   sponsorName: string | null;
@@ -99,6 +112,16 @@ export interface SourceLinkWithChallenge {
   sourceLink: SourceLink;
   challenge: ChallengeWithStats;
 }
+
+export type ChallengeDetailPhase =
+  (typeof ChallengeDetailPhase)[keyof typeof ChallengeDetailPhase];
+
+export const ChallengeDetailPhase = {
+  prep: "prep",
+  voting: "voting",
+  outcome: "outcome",
+  closed: "closed",
+} as const;
 
 export type ChallengeDetailStatus =
   (typeof ChallengeDetailStatus)[keyof typeof ChallengeDetailStatus];
@@ -141,7 +164,10 @@ export interface ChallengeDetail {
   title: string;
   prompt: string;
   startAt: string;
+  prepEndAt: string;
+  voteEndAt: string;
   endAt: string;
+  phase: ChallengeDetailPhase;
   status: ChallengeDetailStatus;
   /** @nullable */
   sponsorName: string | null;

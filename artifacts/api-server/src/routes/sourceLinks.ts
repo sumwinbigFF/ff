@@ -13,6 +13,7 @@ import {
   generateChallengePrompt,
   generateThumbnail,
 } from "../lib/linkParser";
+import { TOTAL_MS, lifecycleDates, computePhase } from "../lib/lifecycle";
 
 const router: IRouter = Router();
 
@@ -50,7 +51,7 @@ router.post("/source-links", async (req, res): Promise<void> => {
     .returning();
 
   const startAt = new Date();
-  const endAt = new Date(startAt.getTime() + 48 * 60 * 60 * 1000);
+  const endAt = new Date(startAt.getTime() + TOTAL_MS);
 
   const [challenge] = await db
     .insert(challengesTable)
@@ -63,6 +64,9 @@ router.post("/source-links", async (req, res): Promise<void> => {
       status: "active",
     })
     .returning();
+
+  const { prepEndAt, voteEndAt } = lifecycleDates(challenge.startAt, challenge.endAt);
+  const phase = computePhase(challenge.startAt, challenge.endAt, challenge.status);
 
   res.status(201).json({
     sourceLink: {
@@ -81,9 +85,14 @@ router.post("/source-links", async (req, res): Promise<void> => {
       prompt: challenge.prompt,
       startAt: challenge.startAt,
       endAt: challenge.endAt,
+      prepEndAt,
+      voteEndAt,
+      phase,
       status: challenge.status,
       sponsorName: challenge.sponsorName,
       sponsorUrl: challenge.sponsorUrl,
+      maxSubmissionsPerUser: challenge.maxSubmissionsPerUser,
+      coverImage: sourceLink.thumbnailUrl ?? null,
       submissionCount: 0,
       voteCount: 0,
       sourceLink: {

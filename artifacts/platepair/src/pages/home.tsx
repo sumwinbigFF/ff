@@ -14,12 +14,47 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Countdown } from "@/components/countdown";
 import { useToast } from "@/hooks/use-toast";
 import {
   Send, Plus, ChefHat, Link as LinkIcon, Music2, Instagram, Youtube, Globe,
-  ArrowRight, Users, ClipboardPaste, UtensilsCrossed, Camera, Trophy, Sparkles, Heart,
+  ArrowRight, Users, ClipboardPaste, UtensilsCrossed, Vote, Trophy, Sparkles, Heart,
 } from "lucide-react";
+import type { Phase } from "@/components/phase-timeline";
+
+function fmtShort(ms: number): string {
+  if (ms <= 0) return "soon";
+  const h = Math.floor(ms / (60 * 60 * 1000));
+  if (h >= 24) return `${Math.floor(h / 24)}d ${h % 24}h`;
+  if (h >= 1) return `${h}h`;
+  const m = Math.floor(ms / (60 * 1000));
+  return `${Math.max(1, m)}m`;
+}
+
+function PhasePill({ c }: { c: ChallengeWithStats }) {
+  const phase = c.phase as Phase;
+  const target =
+    phase === "prep" ? new Date(c.prepEndAt).getTime()
+    : phase === "voting" ? new Date(c.voteEndAt).getTime()
+    : new Date(c.endAt).getTime();
+  const remainder = phase === "closed" ? "Closed" : `${fmtShort(target - Date.now())} left`;
+  const label =
+    phase === "prep" ? "Cook now"
+    : phase === "voting" ? "Voting"
+    : phase === "outcome" ? "Outcome"
+    : "Closed";
+  const cls =
+    phase === "prep" ? "bg-primary text-primary-foreground"
+    : phase === "voting" ? "bg-accent text-accent-foreground"
+    : phase === "outcome" ? "bg-amber-500 text-white"
+    : "bg-foreground/80 text-background";
+  return (
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-eyebrow text-[10px] shadow-sm ${cls}`}>
+      <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80" />
+      {label}
+      {phase !== "closed" && <span className="opacity-90">· {remainder}</span>}
+    </span>
+  );
+}
 
 function platformIcon(platform: string) {
   switch (platform) {
@@ -56,10 +91,10 @@ function ArenaCard({ c }: { c: ChallengeWithStats }) {
               {c.sponsorName}
             </div>
           )}
-          {/* Bottom timer chip on top of subtle gradient */}
+          {/* Bottom phase pill on top of subtle gradient */}
           <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 to-transparent" />
           <div className="absolute bottom-3 left-3">
-            <Countdown endAt={c.endAt} className="bg-white/95 text-foreground" />
+            <PhasePill c={c} />
           </div>
         </div>
 
@@ -98,9 +133,9 @@ function ArenaCard({ c }: { c: ChallengeWithStats }) {
 
 const LIFECYCLE = [
   { icon: ClipboardPaste, label: "Paste a link", sub: "TikTok · IG · YouTube" },
-  { icon: UtensilsCrossed, label: "Cook the hack", sub: "You've got 48 hours" },
-  { icon: Camera, label: "Snap your plate", sub: "One photo, your best shot" },
-  { icon: Trophy, label: "Best plate wins", sub: "Community votes decide" },
+  { icon: UtensilsCrossed, label: "Cook the hack", sub: "60-hour Prep phase" },
+  { icon: Vote, label: "Community votes", sub: "60-hour Voting phase" },
+  { icon: Trophy, label: "Winner crowned", sub: "24-hour Outcome phase" },
 ];
 
 function CardSkeleton() {
@@ -176,7 +211,7 @@ export default function Home() {
                 Live cook-offs
               </div>
               <h1 className="font-display font-semibold text-5xl md:text-6xl lg:text-7xl leading-[1.02] tracking-tight text-foreground mb-6">
-                Turn any food hack into a <span className="italic text-primary">48-hour</span> cook-off.
+                Turn any food hack into a <span className="italic text-primary">week-long</span> cook-off.
               </h1>
               <p className="text-lg text-muted-foreground mb-8">
                 Paste a TikTok, Instagram, or YouTube food video. We&rsquo;ll spin up an arena, your friends cook,

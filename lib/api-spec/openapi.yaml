@@ -435,9 +435,18 @@ components:
         startAt:
           type: string
           format: date-time
+        prepEndAt:
+          type: string
+          format: date-time
+        voteEndAt:
+          type: string
+          format: date-time
         endAt:
           type: string
           format: date-time
+        phase:
+          type: string
+          enum: [prep, voting, outcome, closed]
         status:
           type: string
           enum: [active, closed]
@@ -464,7 +473,10 @@ components:
         - title
         - prompt
         - startAt
+        - prepEndAt
+        - voteEndAt
         - endAt
+        - phase
         - status
         - sponsorName
         - sponsorUrl
@@ -489,9 +501,18 @@ components:
         startAt:
           type: string
           format: date-time
+        prepEndAt:
+          type: string
+          format: date-time
+        voteEndAt:
+          type: string
+          format: date-time
         endAt:
           type: string
           format: date-time
+        phase:
+          type: string
+          enum: [prep, voting, outcome, closed]
         status:
           type: string
           enum: [active, closed]
@@ -526,7 +547,10 @@ components:
         - title
         - prompt
         - startAt
+        - prepEndAt
+        - voteEndAt
         - endAt
+        - phase
         - status
         - sponsorName
         - sponsorUrl

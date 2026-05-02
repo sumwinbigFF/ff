@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { db, votesTable, submissionsTable, usersTable, challengesTable } from "@workspace/db";
 import { eq, and, sql } from "drizzle-orm";
 import { ToggleVoteParams, ToggleVoteResponse } from "@workspace/api-zod";
+import { computePhase } from "../lib/lifecycle";
 
 const router: IRouter = Router();
 
@@ -22,8 +23,13 @@ router.post("/submissions/:submissionId/vote", async (req, res): Promise<void> =
     res.status(404).json({ error: "Submission not found" });
     return;
   }
-  if (new Date(row.challenge.endAt).getTime() <= Date.now()) {
-    res.status(400).json({ error: "This battle is over." });
+  const phase = computePhase(new Date(row.challenge.startAt), new Date(row.challenge.endAt), row.challenge.status);
+  if (phase !== "voting") {
+    const reason =
+      phase === "prep" ? "Voting hasn't opened yet — this arena is still in the Prep phase."
+      : phase === "outcome" ? "Voting is closed — this arena is in the Outcome phase."
+      : "This battle is over.";
+    res.status(400).json({ error: reason });
     return;
   }
   if (row.submission.userId === req.userId) {

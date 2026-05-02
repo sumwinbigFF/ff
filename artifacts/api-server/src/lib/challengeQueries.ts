@@ -7,6 +7,7 @@ import {
   usersTable,
 } from "@workspace/db";
 import { eq, sql, desc, and, gte } from "drizzle-orm";
+import { lifecycleDates, computePhase } from "./lifecycle";
 
 export async function refreshChallengeStatuses(): Promise<void> {
   await db
@@ -85,31 +86,38 @@ export async function getChallengesWithStats(filter?: "active" | "closed") {
     }
   }
 
-  return rows.map((r) => ({
-    id: r.challenge.id,
-    sourceLinkId: r.challenge.sourceLinkId,
-    title: r.challenge.title,
-    prompt: r.challenge.prompt,
-    startAt: r.challenge.startAt,
-    endAt: r.challenge.endAt,
-    status: r.challenge.status,
-    sponsorName: r.challenge.sponsorName,
-    sponsorUrl: r.challenge.sponsorUrl,
-    maxSubmissionsPerUser: r.challenge.maxSubmissionsPerUser,
-    coverImage: coverByChallenge.get(r.challenge.id) ?? r.sourceLink.thumbnailUrl ?? null,
-    submissionCount: Number(r.submissionCount) || 0,
-    voteCount: Number(r.voteCount) || 0,
-    sourceLink: {
-      id: r.sourceLink.id,
-      url: r.sourceLink.url,
-      platform: r.sourceLink.platform,
-      title: r.sourceLink.title,
-      category: r.sourceLink.category,
-      thumbnailUrl: r.sourceLink.thumbnailUrl,
-      createdAt: r.sourceLink.createdAt,
-    },
-    createdAt: r.challenge.createdAt,
-  }));
+  return rows.map((r) => {
+    const { prepEndAt, voteEndAt } = lifecycleDates(r.challenge.startAt, r.challenge.endAt);
+    const phase = computePhase(r.challenge.startAt, r.challenge.endAt, r.challenge.status);
+    return {
+      id: r.challenge.id,
+      sourceLinkId: r.challenge.sourceLinkId,
+      title: r.challenge.title,
+      prompt: r.challenge.prompt,
+      startAt: r.challenge.startAt,
+      endAt: r.challenge.endAt,
+      prepEndAt,
+      voteEndAt,
+      phase,
+      status: r.challenge.status,
+      sponsorName: r.challenge.sponsorName,
+      sponsorUrl: r.challenge.sponsorUrl,
+      maxSubmissionsPerUser: r.challenge.maxSubmissionsPerUser,
+      coverImage: coverByChallenge.get(r.challenge.id) ?? r.sourceLink.thumbnailUrl ?? null,
+      submissionCount: Number(r.submissionCount) || 0,
+      voteCount: Number(r.voteCount) || 0,
+      sourceLink: {
+        id: r.sourceLink.id,
+        url: r.sourceLink.url,
+        platform: r.sourceLink.platform,
+        title: r.sourceLink.title,
+        category: r.sourceLink.category,
+        thumbnailUrl: r.sourceLink.thumbnailUrl,
+        createdAt: r.sourceLink.createdAt,
+      },
+      createdAt: r.challenge.createdAt,
+    };
+  });
 }
 
 export async function getSubmissionsWithVotes(challengeId: number, currentUserId: string) {

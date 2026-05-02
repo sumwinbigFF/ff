@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRoute, Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -16,18 +16,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
-import { Countdown } from "@/components/countdown";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Heart, Trophy, Plus, ExternalLink, ChefHat, Music2, Instagram, Youtube, Globe,
-  Crown, Medal, Award, ArrowLeft, Sparkles, ShoppingBag, Swords, Users,
+  Heart, Trophy, ExternalLink, ChefHat, Music2, Instagram, Youtube, Globe,
+  Crown, Medal, Award, ArrowLeft, Sparkles, ShoppingBag, Swords, Users, Lock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { PhaseTimeline, type Phase } from "@/components/phase-timeline";
+import { NextActionsCard } from "@/components/next-actions-card";
 
 function platformIcon(p: string) {
   switch (p) {
@@ -45,6 +46,29 @@ function rankIcon(rank: number) {
   return null;
 }
 
+/**
+ * Re-derive the phase client-side every 30s so a user sitting on the page
+ * across a phase boundary (e.g. prep → voting) sees the correct gating without
+ * a full refetch. Safe to call with `undefined` so the hook can be lifted
+ * above the conditional early-returns.
+ */
+function useLivePhase(c: {
+  startAt: string; prepEndAt: string; voteEndAt: string; endAt: string;
+  status: string;
+} | undefined): Phase {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  if (!c) return "prep";
+  if (c.status === "closed") return "closed";
+  if (now >= new Date(c.endAt).getTime()) return "closed";
+  if (now < new Date(c.prepEndAt).getTime()) return "prep";
+  if (now < new Date(c.voteEndAt).getTime()) return "voting";
+  return "outcome";
+}
+
 function useVote(challengeId: number) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -55,24 +79,29 @@ function useVote(challengeId: number) {
         queryClient.invalidateQueries({ queryKey: getListActiveChallengesQueryKey() });
         queryClient.invalidateQueries({ queryKey: getGetUserLeaderboardQueryKey() });
       },
-      onError: () => toast({ title: "Vote failed", variant: "destructive" }),
+      onError: (err: unknown) => {
+        const msg =
+          (typeof err === "object" && err !== null && "message" in err && typeof err.message === "string")
+            ? err.message : "Vote failed";
+        toast({ title: msg, variant: "destructive" });
+      },
     },
   });
 }
 
 /** Side of the head-to-head Duel. Large-touch vote button, image-first. */
 function DuelSide({
-  s, label, challengeId, isOwn, isClosed, accentClass,
+  s, label, challengeId, isOwn, canVote, accentClass,
 }: {
   s: SubmissionWithVotes;
   label: "A" | "B";
   challengeId: number;
   isOwn: boolean;
-  isClosed: boolean;
+  canVote: boolean;
   accentClass: string;
 }) {
   const vote = useVote(challengeId);
-  const disabled = vote.isPending || isOwn || isClosed;
+  const disabled = vote.isPending || isOwn || !canVote;
   return (
     <div className="flex flex-col bg-card rounded-2xl border border-border overflow-hidden recipe-shadow">
       <div className="relative aspect-square overflow-hidden bg-muted">
@@ -98,7 +127,7 @@ function DuelSide({
             "w-full font-bold gap-2 h-12 rounded-xl text-base",
             s.hasVoted && "bg-primary hover:bg-primary/90",
           )}
-          title={isOwn ? "You can't vote on your own plate" : isClosed ? "Battle is over" : ""}
+          title={isOwn ? "You can't vote on your own plate" : !canVote ? "Voting isn't open in this phase" : ""}
         >
           <Heart className={cn("w-5 h-5", s.hasVoted && "fill-current")} />
           <span>{s.voteCount}</span>
@@ -110,8 +139,8 @@ function DuelSide({
 }
 
 function PlateCard({
-  s, challengeId, isOwn, isClosed,
-}: { s: SubmissionWithVotes; challengeId: number; isOwn: boolean; isClosed: boolean }) {
+  s, challengeId, isOwn, canVote,
+}: { s: SubmissionWithVotes; challengeId: number; isOwn: boolean; canVote: boolean }) {
   const vote = useVote(challengeId);
   return (
     <article className="overflow-hidden bg-card rounded-2xl border border-border group recipe-shadow">
@@ -132,10 +161,10 @@ function PlateCard({
         </div>
         <Button
           onClick={() => vote.mutate({ submissionId: s.id })}
-          disabled={vote.isPending || isOwn || isClosed}
+          disabled={vote.isPending || isOwn || !canVote}
           variant={s.hasVoted ? "default" : "outline"}
           className={cn("w-full font-semibold gap-2 rounded-xl", s.hasVoted && "bg-primary hover:bg-primary/90")}
-          title={isOwn ? "You can't vote on your own plate" : isClosed ? "Battle is over" : ""}
+          title={isOwn ? "You can't vote on your own plate" : !canVote ? "Voting isn't open in this phase" : ""}
         >
           <Heart className={cn("w-4 h-4", s.hasVoted && "fill-current")} />
           <span>{s.voteCount}</span>
@@ -146,8 +175,13 @@ function PlateCard({
   );
 }
 
-function SubmitDialog({ challengeId, disabled }: { challengeId: number; disabled: boolean }) {
-  const [open, setOpen] = useState(false);
+/**
+ * SubmitDialog — controlled. Parent owns open state so any element on the page
+ * (e.g. the NextActionsCard "Cook & Compete" tile) can trigger it.
+ */
+function SubmitDialog({
+  challengeId, open, onOpenChange,
+}: { challengeId: number; open: boolean; onOpenChange: (open: boolean) => void }) {
   const [mediaUrl, setMediaUrl] = useState("");
   const [caption, setCaption] = useState("");
   const [cost, setCost] = useState("");
@@ -160,7 +194,7 @@ function SubmitDialog({ challengeId, disabled }: { challengeId: number; disabled
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetChallengeQueryKey(challengeId) });
         toast({ title: "Plate submitted", description: "Good luck out there." });
-        setOpen(false);
+        onOpenChange(false);
         setMediaUrl(""); setCaption(""); setCost(""); setIngredients("");
       },
       onError: () => toast({ title: "Submission failed", variant: "destructive" }),
@@ -182,12 +216,7 @@ function SubmitDialog({ challengeId, disabled }: { challengeId: number; disabled
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="lg" disabled={disabled} className="font-semibold gap-2 rounded-xl">
-          <Plus className="w-5 h-5" /> Submit your plate
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-display">Submit your plate</DialogTitle>
@@ -230,6 +259,23 @@ export default function ChallengeDetail() {
     query: { enabled: Number.isFinite(id) && id > 0, queryKey: getGetChallengeQueryKey(id) },
   });
   const { data: me } = useGetMe();
+  const { toast } = useToast();
+  const [submitOpen, setSubmitOpen] = useState(false);
+  const duelRef = useRef<HTMLDivElement>(null);
+
+  // Hooks must be called unconditionally — derive live phase up here, before
+  // any early returns. `useLivePhase` accepts undefined safely.
+  const livePhase = useLivePhase(
+    challenge
+      ? {
+          startAt: String(challenge.startAt),
+          prepEndAt: String(challenge.prepEndAt),
+          voteEndAt: String(challenge.voteEndAt),
+          endAt: String(challenge.endAt),
+          status: challenge.status,
+        }
+      : undefined,
+  );
 
   if (!Number.isFinite(id) || id <= 0) {
     return (
@@ -263,7 +309,7 @@ export default function ChallengeDetail() {
     );
   }
 
-  const isClosed = challenge.status === "closed";
+  const canVote = livePhase === "voting";
   const myUserId = me?.id;
 
   // Use the server's authoritative leaderboard ranking so the Duel and the
@@ -273,8 +319,6 @@ export default function ChallengeDetail() {
   const rankedSubs: SubmissionWithVotes[] = rankedIds
     .map((sid) => submissionsById.get(sid))
     .filter((s): s is SubmissionWithVotes => !!s);
-  // Append any submissions not represented in leaderboard (e.g. zero-vote
-  // plates) preserving server's createdAt-desc order.
   const seen = new Set(rankedIds);
   for (const s of challenge.submissions) {
     if (!seen.has(s.id)) rankedSubs.push(s);
@@ -284,29 +328,85 @@ export default function ChallengeDetail() {
   const duelB = hasDuel ? rankedSubs[1] : null;
   const restPlates = hasDuel ? rankedSubs.slice(2) : rankedSubs;
 
+  const winner =
+    (livePhase === "outcome" || livePhase === "closed") && challenge.leaderboard[0]
+      ? challenge.leaderboard[0]
+      : null;
+
   const showPantryBar = !!(challenge.sponsorUrl && challenge.sponsorName);
+
+  const handleCookCompete = () => {
+    if (livePhase === "prep") {
+      setSubmitOpen(true);
+    } else {
+      toast({
+        title: "Cooking is closed",
+        description:
+          livePhase === "voting" ? "This arena is in the Voting phase."
+          : livePhase === "outcome" ? "This arena is in the Outcome phase."
+          : "This arena has closed.",
+      });
+    }
+  };
+
+  const handleScrollToVote = () => {
+    duelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const handleShare = async () => {
+    const url = typeof window !== "undefined" ? window.location.href : "";
+    try {
+      if (typeof navigator !== "undefined" && navigator.share) {
+        await navigator.share({ title: challenge.title, url });
+        return;
+      }
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(url);
+        toast({ title: "Invite link copied", description: "Send it to your kitchen crew." });
+        return;
+      }
+    } catch {
+      // user cancelled share — silent
+      return;
+    }
+    toast({ title: "Copy this link", description: url });
+  };
 
   return (
     <div className={cn("min-h-[calc(100dvh-4rem)] bg-background", showPantryBar && "pb-24")}>
+      {/* OUTCOME WINNER BANNER */}
+      {winner && (
+        <div className="bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent border-b border-amber-500/30">
+          <div className="container mx-auto px-4 py-4 flex items-center gap-4">
+            <div className="w-12 h-12 rounded-full bg-amber-500/20 flex items-center justify-center shrink-0">
+              <Crown className="w-6 h-6 text-amber-600" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-eyebrow text-[10px] text-amber-700">
+                {livePhase === "closed" ? "Arena closed · winner" : "Outcome phase · current leader"}
+              </p>
+              <p className="font-display font-semibold text-base sm:text-lg truncate">
+                {winner.displayName} leads with {winner.voteCount} vote{winner.voteCount === 1 ? "" : "s"}
+              </p>
+            </div>
+            <img src={winner.mediaUrl} alt="" className="w-12 h-12 rounded-lg object-cover hidden sm:block border border-amber-500/30" />
+          </div>
+        </div>
+      )}
+
       {/* HEADER — Recipe-card style */}
       <section className="bg-card border-b border-border">
         <div className="container mx-auto px-4 py-10">
           <Link href="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary mb-6 font-medium">
             <ArrowLeft className="w-4 h-4" /> All battles
           </Link>
-          <div className="grid lg:grid-cols-[1fr_320px] gap-10 items-start">
+          <div className="grid lg:grid-cols-[1fr_360px] gap-10 items-start">
             <div className="space-y-5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary text-secondary-foreground font-eyebrow text-[10px]">
                   {platformIcon(challenge.sourceLink.platform)} {challenge.sourceLink.platform}
                 </span>
-                <span className={cn(
-                  "inline-flex items-center px-2.5 py-1 rounded-full font-eyebrow text-[10px]",
-                  isClosed ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary",
-                )}>
-                  {isClosed ? "Closed" : "Active"}
-                </span>
-                <Countdown endAt={challenge.endAt} />
+                <PhaseBadge phase={livePhase} />
               </div>
               <h1 className="font-display font-semibold text-4xl md:text-5xl lg:text-6xl tracking-tight leading-[1.05]">
                 {challenge.title}
@@ -321,7 +421,7 @@ export default function ChallengeDetail() {
                 <ExternalLink className="w-4 h-4" /> Watch the original hack
               </a>
 
-              {/* Inline sponsor brand mention (CTA lives in the persistent Pantry Bar) */}
+              {/* Inline sponsor brand mention (CTA lives in Pantry Bar + Get Ingredients tile) */}
               {challenge.sponsorName && (
                 <div className="inline-flex items-center gap-3 px-4 py-3 rounded-2xl bg-accent/8 border border-accent/30 max-w-xl">
                   <div className="w-9 h-9 rounded-full bg-accent/15 flex items-center justify-center shrink-0">
@@ -342,29 +442,46 @@ export default function ChallengeDetail() {
               )}
             </div>
 
-            {/* Stats panel */}
-            <div className="lg:bg-secondary/40 lg:p-6 lg:rounded-2xl lg:border lg:border-border space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <div className="font-display font-semibold text-3xl">{challenge.submissionCount}</div>
-                  <div className="font-eyebrow text-[10px] text-muted-foreground mt-1">Cooks</div>
-                </div>
-                <div>
-                  <div className="font-display font-semibold text-3xl text-primary">{challenge.voteCount}</div>
-                  <div className="font-eyebrow text-[10px] text-muted-foreground mt-1">Votes</div>
+            {/* Right column: phase timeline + 3 curated next steps */}
+            <div className="space-y-4">
+              <div className="bg-secondary/40 rounded-2xl border border-border p-5">
+                <PhaseTimeline
+                  startAt={String(challenge.startAt)}
+                  prepEndAt={String(challenge.prepEndAt)}
+                  voteEndAt={String(challenge.voteEndAt)}
+                  endAt={String(challenge.endAt)}
+                  phase={livePhase}
+                />
+                <div className="grid grid-cols-2 gap-4 pt-4 mt-4 border-t border-border/60">
+                  <div>
+                    <div className="font-display font-semibold text-2xl">{challenge.submissionCount}</div>
+                    <div className="font-eyebrow text-[10px] text-muted-foreground mt-0.5">Cooks</div>
+                  </div>
+                  <div>
+                    <div className="font-display font-semibold text-2xl text-primary">{challenge.voteCount}</div>
+                    <div className="font-eyebrow text-[10px] text-muted-foreground mt-0.5">Votes</div>
+                  </div>
                 </div>
               </div>
-              <SubmitDialog challengeId={id} disabled={isClosed} />
+              <NextActionsCard
+                phase={livePhase}
+                sponsorName={challenge.sponsorName}
+                sponsorUrl={challenge.sponsorUrl}
+                challengeTitle={challenge.title}
+                onCookCompete={handleCookCompete}
+                onShare={handleShare}
+                onScrollToVote={handleScrollToVote}
+              />
             </div>
           </div>
         </div>
       </section>
 
-      <div className="container mx-auto px-4 py-12 space-y-12">
+      <div className="container mx-auto px-4 py-12 space-y-12" ref={duelRef}>
         {/* DUEL — top 2 head-to-head */}
         {hasDuel && duelA && duelB && (
           <section>
-            <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center justify-between mb-6 gap-4 flex-wrap">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center">
                   <Swords className="w-5 h-5 text-accent" />
@@ -374,25 +491,25 @@ export default function ChallengeDetail() {
                   <h2 className="font-display font-semibold text-2xl tracking-tight">Top 2 — pick a side</h2>
                 </div>
               </div>
+              {!canVote && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-muted text-muted-foreground text-[11px] font-eyebrow">
+                  <Lock className="w-3 h-3" /> Voting locked in this phase
+                </span>
+              )}
             </div>
             <div className="relative grid sm:grid-cols-2 gap-5 max-w-5xl">
               <DuelSide
-                s={duelA}
-                label="A"
-                challengeId={id}
+                s={duelA} label="A" challengeId={id}
                 isOwn={!!myUserId && duelA.userId === myUserId}
-                isClosed={isClosed}
+                canVote={canVote}
                 accentClass="bg-primary"
               />
               <DuelSide
-                s={duelB}
-                label="B"
-                challengeId={id}
+                s={duelB} label="B" challengeId={id}
                 isOwn={!!myUserId && duelB.userId === myUserId}
-                isClosed={isClosed}
+                canVote={canVote}
                 accentClass="bg-accent"
               />
-              {/* VS center badge — desktop only */}
               <div className="hidden sm:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 pointer-events-none">
                 <div className="w-14 h-14 rounded-full bg-foreground text-background font-display font-bold flex items-center justify-center text-base shadow-lg ring-4 ring-background">
                   VS
@@ -419,11 +536,9 @@ export default function ChallengeDetail() {
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {restPlates.map((s) => (
                   <PlateCard
-                    key={s.id}
-                    s={s}
-                    challengeId={id}
+                    key={s.id} s={s} challengeId={id}
                     isOwn={!!myUserId && s.userId === myUserId}
-                    isClosed={isClosed}
+                    canVote={canVote}
                   />
                 ))}
               </div>
@@ -464,6 +579,8 @@ export default function ChallengeDetail() {
         </div>
       </div>
 
+      <SubmitDialog challengeId={id} open={submitOpen} onOpenChange={setSubmitOpen} />
+
       {/* PANTRY BAR — persistent commerce hook for sponsored arenas */}
       {showPantryBar && (
         <div
@@ -500,5 +617,18 @@ export default function ChallengeDetail() {
         </div>
       )}
     </div>
+  );
+}
+
+function PhaseBadge({ phase }: { phase: Phase }) {
+  const cfg =
+    phase === "prep" ? { label: "Prep & Cook", cls: "bg-primary/10 text-primary" }
+    : phase === "voting" ? { label: "Voting open", cls: "bg-accent/15 text-accent" }
+    : phase === "outcome" ? { label: "Outcome", cls: "bg-amber-500/15 text-amber-700" }
+    : { label: "Closed", cls: "bg-muted text-muted-foreground" };
+  return (
+    <span className={cn("inline-flex items-center px-2.5 py-1 rounded-full font-eyebrow text-[10px]", cfg.cls)}>
+      {cfg.label}
+    </span>
   );
 }

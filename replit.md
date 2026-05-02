@@ -29,7 +29,7 @@ See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and pa
 
 ## Product: FineFeud
 
-**FineFeud** (artifact: `artifacts/platepair`, slug `platepair`, served at `/`) is a food-only platform that turns shared food-hack links (TikTok / Instagram / YouTube) into time-boxed community cooking challenges. Users paste a link → system auto-generates a 48-hour challenge → users submit plate photos → 1-tap voting → leaderboards.
+**FineFeud** (artifact: `artifacts/platepair`, slug `platepair`, served at `/`) is a food-only platform that turns shared food-hack links (TikTok / Instagram / YouTube) into week-long community cook-offs. Users paste a link → system auto-generates a 7-day battle → cooks submit plate photos in the prep phase → community 1-tap votes in the voting phase → outcome phase reveals the winner → leaderboards.
 
 ### Architecture
 
@@ -41,16 +41,29 @@ See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and pa
 
 ### Core data flow
 
-- POST `/api/source-links` → creates a `source_links` row + immediately spawns a 48-hour `challenges` row, returns both.
+- POST `/api/source-links` → creates a `source_links` row + immediately spawns a 144-hour (6-day) `challenges` row, returns both.
 - Challenges auto-close when `end_at <= NOW()` (refreshed lazily on every challenge query in `lib/challengeQueries.ts`).
 - Submissions earn the author 5 points; each received vote adds 1 point to the author. Removing a vote subtracts 1.
 - Top 3 per challenge surfaced via `/api/challenges/:id/leaderboard`. Daily winners (created today, top-voted submission per challenge) at `/api/challenges/daily-winners`.
 - Badges (`FIRST_PLATE`, `BUDGET_KING`, `HIGH_PROTEIN`, `TOP_CHEF`) re-evaluated after each submission via `lib/badges.ts`.
 
+### Battle lifecycle (Prep → Voting → Outcome)
+
+Each battle proceeds through three phases derived **in code** from `startAt` / `endAt`. There is no DB phase column — `artifacts/api-server/src/lib/lifecycle.ts` exports `PREP_HOURS=60`, `VOTE_HOURS=60`, `OUTCOME_HOURS=24`, plus `lifecycleDates(start, end)` and `computePhase(start, end, status)`. The split is **proportional** (PREP/TOTAL, VOTE/TOTAL ratios) so legacy 48h challenges still partition cleanly.
+
+- `phase: 'prep' | 'voting' | 'outcome' | 'closed'` is appended on both list and detail responses (`ChallengeWithStats` and `ChallengeDetail` in `lib/api-spec/openapi.yaml`), along with `prepEndAt` / `voteEndAt` ISO timestamps. The detail route serializer in `routes/challenges.ts` and the list serializer in `lib/challengeQueries.ts` must both call `lifecycleDates()` + `computePhase()` — keep them in sync.
+- **Server gates**: `routes/submissions.ts` rejects new submissions when `phase !== 'prep'`; `routes/votes.ts` rejects votes when `phase !== 'voting'`. Both return 403 with a phase-aware message.
+- **Client live phase**: `challenge.tsx` lifts a `useLivePhase()` hook **above all early returns** (it accepts `undefined`) and re-derives the phase every 30s from absolute timestamps so a user sitting on the page across a phase boundary sees correct gating without a refetch. `canVote = livePhase === 'voting'` is threaded into `<DuelSide>` and `<PlateCard>`.
+- **`<PhaseTimeline>`** (`components/phase-timeline.tsx`): 3-segment progress bar with active-segment fill, labels, and "Voting opens / Voting closes / Arena closes" countdown.
+- **`<NextActionsCard>`** (`components/next-actions-card.tsx`): renders **exactly 3 tiles** (cognitive guard from PDF spec). Tiles 2-3 are always **Share & Recruit** (copy-link) and **Get Ingredients** (sponsor link if present, else `https://www.instacart.com/store/s?k=${title}`). Tile 1 is phase-shifted: prep → "Cook & Compete" (opens submit dialog), voting → "Vote in The Duel" (smooth-scrolls to duel), outcome/closed → "See the winner". `SubmitDialog` is controlled (`open` / `onOpenChange`) so the card can drive it.
+- **Outcome winner banner**: amber strip at the top of `challenge.tsx` when `livePhase === 'outcome' || 'closed'` showing the current `leaderboard[0]` username + vote count.
+- **Home `<PhasePill>`**: replaces the old generic countdown chip on `<ArenaCard>` and is color-coded per phase (green prep, orange voting, amber outcome).
+
+
 ### Pages
 
 - `/` — Home: hero with paste-link form (`useCreateSourceLink`), "Active Now" grid (`useListActiveChallenges`), "Past Showdowns" grid (`useListChallenges({ status: 'closed' })`).
-- `/challenges/:id` — Detail: source link + countdown, Submit-your-plate dialog (`useCreateSubmission`), submissions gallery with 1-tap voting (`useToggleVote`), Top 3 sidebar.
+- `/challenges/:id` — Detail: outcome winner banner (when applicable), source link, `<PhaseTimeline>` + cooks/votes stats + `<NextActionsCard>` sidebar, Duel section (top-2), more-plates grid, Top Chef list. Submissions are gated to prep phase, votes gated to voting phase (server-enforced + UI-disabled).
 - `/leaderboard` — Global leaderboard (`useGetUserLeaderboard`).
 - `/winners` — Today's daily winners (`useGetDailyWinners`).
 
