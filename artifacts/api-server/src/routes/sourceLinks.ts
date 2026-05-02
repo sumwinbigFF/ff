@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { randomBytes } from "crypto";
-import { db, sourceLinksTable, challengesTable } from "@workspace/db";
+import { db, sourceLinksTable, challengesTable, usersTable } from "@workspace/db";
 import { eq, desc, sql } from "drizzle-orm";
 import {
   CreateSourceLinkBody,
@@ -68,17 +68,6 @@ router.post("/source-links", async (req, res): Promise<void> => {
   const title = generateChallengeTitle(parsed.data.title, platform);
   const thumbnailUrl = generateThumbnail(platform, url);
 
-  const [sourceLink] = await db
-    .insert(sourceLinksTable)
-    .values({
-      url,
-      platform,
-      title: parsed.data.title?.trim() || title,
-      category: "food",
-      thumbnailUrl,
-    })
-    .returning();
-
   // Placeholder lifecycle window — the clock doesn't actually start until
   // the Tri-Role completes (computePhase returns 'pending' until then). The
   // accept-invite handler resets these timestamps the moment the third role
@@ -91,22 +80,45 @@ router.post("/source-links", async (req, res): Promise<void> => {
   // recruitment URLs (/invite/<token>?role=partner) regardless of visibility.
   const inviteToken = randomBytes(12).toString("base64url");
 
-  const [challenge] = await db
-    .insert(challengesTable)
-    .values({
-      sourceLinkId: sourceLink.id,
-      title,
-      prompt: generateChallengePrompt(),
-      startAt,
-      endAt,
-      status: "active",
-      visibility,
-      inviteToken,
-      founderId: req.userId,
-      // partnerId/judgeId stay NULL until invitees claim slots.
-      triRoleCompleteAt: null,
-    })
-    .returning();
+  // Wrap source-link insert + challenge insert + founder +10 award in one
+  // transaction: a partial commit (e.g. user-update fails after challenge
+  // exists) would leave domain state without the gamification reward.
+  // PDF spec §1: "Points are awarded for every step: Link added (+10)…"
+  const { sourceLink, challenge } = await db.transaction(async (tx) => {
+    const [sl] = await tx
+      .insert(sourceLinksTable)
+      .values({
+        url,
+        platform,
+        title: parsed.data.title?.trim() || title,
+        category: "food",
+        thumbnailUrl,
+      })
+      .returning();
+    const [ch] = await tx
+      .insert(challengesTable)
+      .values({
+        sourceLinkId: sl.id,
+        title,
+        prompt: generateChallengePrompt(),
+        startAt,
+        endAt,
+        status: "active",
+        visibility,
+        inviteToken,
+        founderId: req.userId,
+        // partnerId/judgeId stay NULL until invitees claim slots.
+        triRoleCompleteAt: null,
+      })
+      .returning();
+    if (req.userId) {
+      await tx
+        .update(usersTable)
+        .set({ points: sql`${usersTable.points} + 10` })
+        .where(eq(usersTable.id, req.userId));
+    }
+    return { sourceLink: sl, challenge: ch };
+  });
 
   // Pre-seed the founder's invite cookie so they can navigate to their own
   // private feud without re-accepting the invite.

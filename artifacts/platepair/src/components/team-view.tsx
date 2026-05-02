@@ -19,16 +19,29 @@ function buildInviteUrl(token: string, role: "partner" | "judge"): string {
   return `${window.location.origin}${import.meta.env.BASE_URL}invite/${token}?role=${role}`;
 }
 
+// PDF spec §5: "surface a 'Get Partner' or 'Get Judge' button with a
+// pre-written, fun invite message." We package the URL with copy that's ready
+// to paste into iMessage / WhatsApp / DMs so the founder doesn't have to think.
+function buildInviteMessage(url: string, role: "partner" | "judge", arenaTitle?: string): string {
+  const dish = arenaTitle?.trim() ? ` — "${arenaTitle.trim()}"` : "";
+  if (role === "partner") {
+    return `🔥 Pull up — I just opened a FineFeud Arena${dish} and I need a worthy cook to face off against me. You in? ${url}`;
+  }
+  return `⚖️ I need an unbiased judge for my FineFeud Arena${dish}. One tap, you crown the winner. Got you? ${url}`;
+}
+
 function SlotCard({
   slot,
   filledName,
   isMe,
   inviteUrl,
+  inviteMessage,
 }: {
   slot: Slot;
   filledName: string | null;
   isMe: boolean;
   inviteUrl: string | null;
+  inviteMessage: string | null;
 }) {
   const { toast } = useToast();
   const [copied, setCopied] = useState(false);
@@ -37,17 +50,27 @@ function SlotCard({
   const isFilled = !!filledName;
 
   async function copyLink() {
-    if (!inviteUrl) return;
+    if (!inviteUrl || !inviteMessage) return;
     try {
+      // Native share: hand over the pre-written message + url so the user can
+      // pick any app and the body is already written. iOS share sheet picks
+      // text+url cleanly; Android composes them in supported apps.
       if (typeof navigator !== "undefined" && navigator.share) {
-        await navigator.share({ title: `Join my Arena as ${meta.label}`, url: inviteUrl });
+        await navigator.share({
+          title: `Join my Arena as ${meta.label}`,
+          text: inviteMessage,
+          url: inviteUrl,
+        });
         return;
       }
       if (typeof navigator !== "undefined" && navigator.clipboard) {
-        await navigator.clipboard.writeText(inviteUrl);
+        await navigator.clipboard.writeText(inviteMessage);
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
-        toast({ title: `${meta.label} invite copied`, description: "Share it with the friend you want to fill this slot." });
+        toast({
+          title: `${meta.label} invite copied`,
+          description: "Pre-written message + link is on your clipboard — paste it anywhere.",
+        });
         return;
       }
     } catch {
@@ -100,26 +123,34 @@ function SlotCard({
           <p className="text-sm text-muted-foreground leading-snug">
             {meta.tagline}. Send the role-tagged link to lock in your {meta.label.toLowerCase()}.
           </p>
-          {inviteUrl ? (
-            <div className="flex gap-2">
-              <Input
-                readOnly
-                value={inviteUrl}
-                onFocus={(e) => e.currentTarget.select()}
-                className="font-mono text-[11px] bg-card"
-                data-testid={`input-invite-${slot}`}
-              />
-              <Button
-                type="button"
-                size="sm"
-                variant="default"
-                onClick={copyLink}
-                className="shrink-0 rounded-xl gap-1.5"
-                data-testid={`button-copy-${slot}`}
+          {inviteUrl && inviteMessage ? (
+            <div className="space-y-2">
+              <div
+                className="text-[11px] leading-snug bg-card border rounded-xl p-2.5 text-foreground/80"
+                data-testid={`message-invite-${slot}`}
               >
-                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                {copied ? "Copied" : "Copy"}
-              </Button>
+                {inviteMessage}
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  readOnly
+                  value={inviteUrl}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="font-mono text-[10px] bg-card"
+                  data-testid={`input-invite-${slot}`}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="default"
+                  onClick={copyLink}
+                  className="shrink-0 rounded-xl gap-1.5"
+                  data-testid={`button-copy-${slot}`}
+                >
+                  {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied ? "Copied" : `Get ${meta.label}`}
+                </Button>
+              </div>
             </div>
           ) : (
             <p className="text-xs text-muted-foreground italic">
@@ -141,14 +172,24 @@ function SlotCard({
 export function TeamView({
   triRole,
   inviteToken,
+  arenaTitle,
   className,
 }: {
   triRole: TriRole;
   inviteToken: string | null; // server only sets this for founders
+  arenaTitle?: string;
   className?: string;
 }) {
   const slotsFilled = [triRole.founderId, triRole.partnerId, triRole.judgeId].filter(Boolean).length;
   const isComplete = slotsFilled === 3;
+  // PDF spec §5: "Battle Pulse indicator at the top of the Arena page that
+  // fills up as the Tri-Role is populated." Three segments, one per slot,
+  // animated fill so the founder gets visual feedback as friends accept.
+  const pulseSlots: Array<{ key: Slot; filled: boolean }> = [
+    { key: "founder", filled: !!triRole.founderId },
+    { key: "partner", filled: !!triRole.partnerId },
+    { key: "judge", filled: !!triRole.judgeId },
+  ];
 
   return (
     <section
@@ -177,8 +218,27 @@ export function TeamView({
           data-testid="team-progress"
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 text-primary font-eyebrow text-[11px]"
         >
-          Team {slotsFilled}/3
+          Battle Pulse {slotsFilled}/3
         </span>
+      </div>
+
+      <div
+        data-testid="battle-pulse"
+        data-slots-filled={slotsFilled}
+        aria-label={`Battle Pulse: ${slotsFilled} of 3 roles filled`}
+        className="flex gap-1.5"
+      >
+        {pulseSlots.map((seg) => (
+          <div
+            key={seg.key}
+            data-testid={`pulse-${seg.key}`}
+            data-filled={seg.filled ? "true" : "false"}
+            className={cn(
+              "h-2 flex-1 rounded-full transition-colors duration-500",
+              seg.filled ? "bg-primary" : "bg-secondary",
+            )}
+          />
+        ))}
       </div>
 
       <div className="grid sm:grid-cols-3 gap-4">
@@ -187,6 +247,7 @@ export function TeamView({
           filledName={triRole.founderName}
           isMe={triRole.isFounder}
           inviteUrl={null}
+          inviteMessage={null}
         />
         <SlotCard
           slot="partner"
@@ -197,6 +258,11 @@ export function TeamView({
               ? buildInviteUrl(inviteToken, "partner")
               : null
           }
+          inviteMessage={
+            !triRole.partnerId && triRole.isFounder && inviteToken
+              ? buildInviteMessage(buildInviteUrl(inviteToken, "partner"), "partner", arenaTitle)
+              : null
+          }
         />
         <SlotCard
           slot="judge"
@@ -205,6 +271,11 @@ export function TeamView({
           inviteUrl={
             !triRole.judgeId && triRole.isFounder && inviteToken
               ? buildInviteUrl(inviteToken, "judge")
+              : null
+          }
+          inviteMessage={
+            !triRole.judgeId && triRole.isFounder && inviteToken
+              ? buildInviteMessage(buildInviteUrl(inviteToken, "judge"), "judge", arenaTitle)
               : null
           }
         />

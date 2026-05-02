@@ -574,7 +574,11 @@ export default function ChallengeDetail() {
       <div className="container mx-auto px-4 py-12 space-y-12" ref={duelRef}>
         {/* TEAM VIEW — Tri-Role recruitment / status. Always rendered, but
             stands alone when the Arena is still pending (clock hasn't started). */}
-        <TeamView triRole={challenge.triRole} inviteToken={challenge.inviteToken} />
+        <TeamView
+          triRole={challenge.triRole}
+          inviteToken={challenge.inviteToken}
+          arenaTitle={challenge.title}
+        />
 
         {/* The duel/plates/leaderboard surfaces only make sense once the
             Arena is activated — hide them while pending. */}

@@ -102,8 +102,14 @@ router.post("/invites/:token/accept", async (req, res): Promise<void> => {
         })
         .where(eq(challengesTable.id, challenge.id));
       if (current.founderId) {
+        // PDF spec §1: "Tri-Role fulfilled (+50)". Founder is the recipient
+        // since they assembled the team. Idempotent: the surrounding `if`
+        // only fires when triRoleCompleteAt was previously NULL.
         await tx.update(usersTable)
-          .set({ proArchitect: true })
+          .set({
+            proArchitect: true,
+            points: sql`${usersTable.points} + 50`,
+          })
           .where(eq(usersTable.id, current.founderId));
       }
       triRoleNowComplete = true;

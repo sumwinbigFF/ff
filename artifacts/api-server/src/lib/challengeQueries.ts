@@ -24,6 +24,52 @@ export async function refreshChallengeStatuses(): Promise<void> {
         sql`${challengesTable.endAt} <= NOW()`,
       ),
     );
+
+  // PDF spec §1: "Battle completion (+100)". Pay out the winner of every
+  // newly-closed arena, exactly once. Single statement so it's atomic, with
+  // FOR UPDATE SKIP LOCKED on the inner select so concurrent callers can't
+  // double-claim the same row. Aggregates by winner so a user who wins N
+  // arenas in one batch gets +N×100 / +N wins (not just +100). Empty-arena
+  // rows still get a winner_payout_at stamp so we don't re-scan them forever.
+  await db.execute(sql`
+    WITH claimed AS (
+      UPDATE challenges
+      SET winner_payout_at = NOW()
+      WHERE id IN (
+        SELECT id FROM challenges
+        WHERE status = 'closed'
+          AND tri_role_complete_at IS NOT NULL
+          AND winner_payout_at IS NULL
+        FOR UPDATE SKIP LOCKED
+      )
+      RETURNING id
+    ),
+    winners AS (
+      SELECT
+        cl.id AS challenge_id,
+        (
+          SELECT s.user_id
+          FROM submissions s
+          LEFT JOIN votes v ON v.submission_id = s.id
+          WHERE s.challenge_id = cl.id
+          GROUP BY s.id, s.user_id, s.created_at
+          ORDER BY COUNT(v.id) DESC, s.created_at ASC
+          LIMIT 1
+        ) AS winner_user_id
+      FROM claimed cl
+    ),
+    agg AS (
+      SELECT winner_user_id, COUNT(*)::int AS wins
+      FROM winners
+      WHERE winner_user_id IS NOT NULL
+      GROUP BY winner_user_id
+    )
+    UPDATE users
+    SET points    = points    + (agg.wins * 100),
+        win_count = win_count + agg.wins
+    FROM agg
+    WHERE users.id = agg.winner_user_id
+  `);
 }
 
 export type TriRolePayload = {

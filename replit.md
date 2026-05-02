@@ -58,6 +58,16 @@ The project is structured as a pnpm monorepo.
 - **Invite Endpoint**: `POST /api/invites/:token/accept` body `{ role?: 'partner'|'judge' }` runs in a transaction with `SELECT ... FOR UPDATE` on the challenge row to prevent concurrent slot-claim races. Returns `{ challengeId, role, slotFilled, triRoleNowComplete }`. The `inviteToken` is only returned in API payloads when the requester is the founder.
 - **Frontend Surfacing**: `<TeamView>` displays role slots, showing share URLs for empty slots to the founder only. `pages/challenge.tsx` hides duel/plates/leaderboard sections during the 'pending' phase. `pages/invite.tsx` parses `?role=` and POSTs it. `<Navbar>` displays a "Pro Architect" pill for qualified users. `<PhaseBadge>` and `<PhaseTimeline>` both have explicit `pending` rendering ("Awaiting Tri-Role").
 
+**Gamification (PDF spec §1):**
+- **Point sources** (additive, all atomic with their triggering action):
+  - **+10** when a Founder posts a link (`routes/sourceLinks.ts` POST). Wrapped in a transaction with the source-link insert + challenge insert.
+  - **+50** to the Founder when the Tri-Role completes (`routes/invites.ts`). Lives inside the existing `FOR UPDATE` transaction; only fires on the NULL→NOW transition of `triRoleCompleteAt`. Same UPDATE also flips `proArchitect=true`.
+  - **+5** per submission, **+1** per vote received (pre-existing).
+  - **+100** + `winCount++` to the author of the top-voted submission when an arena closes (`lib/challengeQueries.ts → refreshChallengeStatuses`).
+- **Winner payout** (`winner_payout_at timestamptz` column on `challenges`): single-statement CTE using `FOR UPDATE SKIP LOCKED` to claim payable rows, then `GROUP BY winner_user_id` so a user winning N arenas in one batch gets +N×100 / +N wins in a single grouped UPDATE. Empty-arena rows still get `winner_payout_at` stamped so they aren't re-scanned. Verified concurrency-safe under 10 parallel refreshes (exactly one payout per arena).
+- **Battle Pulse** (`<TeamView>`): 3-segment progress bar above the slot grid that animates to filled state as roles are claimed. Replaces the prior plain "Team N/3" pill.
+- **Pre-written invite messages** (`<TeamView>`): each empty slot displays a role-specific message ("🔥 Pull up — I just opened a FineFeud Arena…" / "⚖️ I need an unbiased judge…") that is what gets copied to the clipboard or handed to `navigator.share`, not just the bare URL.
+
 **Brand & UI System (HelloFresh-inspired):**
 - **Palette**: Primary deep recipe-card green (`HSL 145 64% 28%`), accent burnt-orange (`HSL 22 92% 44%`), warm cream background (`HSL 36 33% 97%`). Dark mode is supported.
 - **Typography**: Fraunces serif for display/headings, Outfit sans for body. Custom utility classes for styling.
