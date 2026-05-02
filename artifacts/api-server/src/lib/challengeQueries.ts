@@ -16,7 +16,10 @@ export async function refreshChallengeStatuses(): Promise<void> {
     .where(and(eq(challengesTable.status, "active"), sql`${challengesTable.endAt} <= NOW()`));
 }
 
-export async function getChallengesWithStats(filter?: "active" | "closed") {
+export async function getChallengesWithStats(
+  filter?: "active" | "closed",
+  requesterUserId?: string,
+) {
   await refreshChallengeStatuses();
 
   const submissionCounts = db
@@ -51,8 +54,18 @@ export async function getChallengesWithStats(filter?: "active" | "closed") {
     .leftJoin(voteCounts, eq(voteCounts.challengeId, challengesTable.id))
     .$dynamic();
 
+  // Visibility gate: public challenges are always shown; private ones are only
+  // shown to their creator (the user who pasted the link). Unknown requesters
+  // see only public feuds — invite-only feuds are reachable solely by direct
+  // link with the invite token.
+  const visibilityClause = requesterUserId
+    ? sql`(${challengesTable.visibility} = 'public' OR (${challengesTable.visibility} = 'private' AND ${challengesTable.creatorUserId} = ${requesterUserId}))`
+    : sql`${challengesTable.visibility} = 'public'`;
+
   if (filter) {
-    query = query.where(eq(challengesTable.status, filter));
+    query = query.where(and(eq(challengesTable.status, filter), visibilityClause));
+  } else {
+    query = query.where(visibilityClause);
   }
 
   const rows = await query.orderBy(desc(challengesTable.createdAt));
@@ -100,6 +113,10 @@ export async function getChallengesWithStats(filter?: "active" | "closed") {
       voteEndAt,
       phase,
       status: r.challenge.status,
+      visibility: r.challenge.visibility,
+      inviteToken: r.challenge.inviteToken,
+      creatorUserId: r.challenge.creatorUserId,
+      isCreator: !!requesterUserId && r.challenge.creatorUserId === requesterUserId,
       sponsorName: r.challenge.sponsorName,
       sponsorUrl: r.challenge.sponsorUrl,
       maxSubmissionsPerUser: r.challenge.maxSubmissionsPerUser,

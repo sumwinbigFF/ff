@@ -17,7 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import {
   Send, Plus, ChefHat, Link as LinkIcon, Music2, Instagram, Youtube, Globe,
-  ArrowRight, Users, ClipboardPaste, UtensilsCrossed, Vote, Trophy, Sparkles, Heart,
+  ArrowRight, Users, ClipboardPaste, UtensilsCrossed, Vote, Trophy, Sparkles, Heart, Lock,
 } from "lucide-react";
 import type { Phase } from "@/components/phase-timeline";
 
@@ -91,6 +91,13 @@ function ArenaCard({ c }: { c: ChallengeWithStats }) {
               {c.sponsorName}
             </div>
           )}
+          {/* Private pill — only the creator sees these in their list */}
+          {c.visibility === "private" && !c.sponsorName && (
+            <div className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-foreground/85 text-background font-eyebrow text-[10px] shadow-sm">
+              <Lock className="w-3 h-3" />
+              Private
+            </div>
+          )}
           {/* Bottom phase pill on top of subtle gradient */}
           <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 to-transparent" />
           <div className="absolute bottom-3 left-3">
@@ -159,6 +166,7 @@ export default function Home() {
   const [url, setUrl] = useState("");
   const [showTitle, setShowTitle] = useState(false);
   const [title, setTitle] = useState("");
+  const [isPrivate, setIsPrivate] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const { data: active, isLoading: activeLoading } = useListActiveChallenges();
@@ -176,7 +184,14 @@ export default function Home() {
         setUrl("");
         setTitle("");
         setShowTitle(false);
-        toast({ title: "Challenge created", description: "Time to cook." });
+        const wasPrivate = resp.challenge.visibility === "private";
+        setIsPrivate(false);
+        toast({
+          title: wasPrivate ? "Private feud created" : "Challenge created",
+          description: wasPrivate
+            ? "Grab the invite link on the next page to share with your crew."
+            : "Time to cook.",
+        });
         setLocation(`/challenges/${resp.challenge.id}`);
       },
       onError: () => {
@@ -193,7 +208,13 @@ export default function Home() {
       toast({ title: "Invalid link", description: "Paste a full URL starting with https://", variant: "destructive" });
       return;
     }
-    createLink.mutate({ data: { url: trimmed, title: title.trim() || undefined } });
+    createLink.mutate({
+      data: {
+        url: trimmed,
+        title: title.trim() || undefined,
+        visibility: isPrivate ? "private" : "public",
+      },
+    });
   }
 
   const featured = active?.[0];
@@ -261,6 +282,41 @@ export default function Home() {
                     <Plus className="w-3.5 h-3.5" /> Add a title
                   </button>
                 )}
+
+                {/* Visibility toggle — Private Feuds (invite-only) */}
+                <div className="mt-3 flex items-start gap-2.5">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isPrivate}
+                    onClick={() => setIsPrivate((v) => !v)}
+                    disabled={createLink.isPending}
+                    data-testid="toggle-private"
+                    className={`mt-0.5 inline-flex h-5 w-9 items-center rounded-full transition-colors shrink-0 ${
+                      isPrivate ? "bg-primary" : "bg-muted-foreground/30"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                        isPrivate ? "translate-x-4" : "translate-x-0.5"
+                      }`}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsPrivate((v) => !v)}
+                    disabled={createLink.isPending}
+                    className="text-left text-sm leading-tight"
+                  >
+                    <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                      <Lock className="w-3.5 h-3.5" />
+                      Make it a private feud
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      Invite-only — only people with your link can join, cook, and vote.
+                    </span>
+                  </button>
+                </div>
               </form>
             </div>
 

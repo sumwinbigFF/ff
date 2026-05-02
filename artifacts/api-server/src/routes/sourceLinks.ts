@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
+import { randomBytes } from "crypto";
 import { db, sourceLinksTable, challengesTable } from "@workspace/db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, sql } from "drizzle-orm";
 import {
   CreateSourceLinkBody,
   GetSourceLinkParams,
@@ -14,11 +15,28 @@ import {
   generateThumbnail,
 } from "../lib/linkParser";
 import { TOTAL_MS, lifecycleDates, computePhase } from "../lib/lifecycle";
+import { setInviteCookie, canAccessChallenge } from "../lib/privateAccess";
 
 const router: IRouter = Router();
 
-router.get("/source-links", async (_req, res): Promise<void> => {
-  const rows = await db.select().from(sourceLinksTable).orderBy(desc(sourceLinksTable.createdAt));
+router.get("/source-links", async (req, res): Promise<void> => {
+  // Only expose source links that have at least one accessible challenge —
+  // i.e. a public challenge OR a private challenge owned by the requester.
+  // Without this filter, the URL/title of every private feud would leak.
+  const rows = await db
+    .select()
+    .from(sourceLinksTable)
+    .where(
+      sql`EXISTS (
+        SELECT 1 FROM ${challengesTable}
+        WHERE ${challengesTable.sourceLinkId} = ${sourceLinksTable.id}
+          AND (
+            ${challengesTable.visibility} = 'public'
+            OR ${challengesTable.creatorUserId} = ${req.userId ?? null}
+          )
+      )`,
+    )
+    .orderBy(desc(sourceLinksTable.createdAt));
   res.json(ListSourceLinksResponse.parse(rows));
 });
 
@@ -53,6 +71,10 @@ router.post("/source-links", async (req, res): Promise<void> => {
   const startAt = new Date();
   const endAt = new Date(startAt.getTime() + TOTAL_MS);
 
+  const visibility = parsed.data.visibility === "private" ? "private" : "public";
+  const inviteToken =
+    visibility === "private" ? randomBytes(12).toString("base64url") : null;
+
   const [challenge] = await db
     .insert(challengesTable)
     .values({
@@ -62,8 +84,17 @@ router.post("/source-links", async (req, res): Promise<void> => {
       startAt,
       endAt,
       status: "active",
+      visibility,
+      inviteToken,
+      creatorUserId: req.userId,
     })
     .returning();
+
+  // Pre-seed the creator's invite cookie so they can navigate to their own
+  // private feud without re-accepting the invite.
+  if (visibility === "private" && inviteToken) {
+    setInviteCookie(res, challenge.id, inviteToken);
+  }
 
   const { prepEndAt, voteEndAt } = lifecycleDates(challenge.startAt, challenge.endAt);
   const phase = computePhase(challenge.startAt, challenge.endAt, challenge.status);
@@ -89,6 +120,10 @@ router.post("/source-links", async (req, res): Promise<void> => {
       voteEndAt,
       phase,
       status: challenge.status,
+      visibility: challenge.visibility,
+      inviteToken: challenge.inviteToken,
+      creatorUserId: challenge.creatorUserId,
+      isCreator: !!req.userId && req.userId === challenge.creatorUserId,
       sponsorName: challenge.sponsorName,
       sponsorUrl: challenge.sponsorUrl,
       maxSubmissionsPerUser: challenge.maxSubmissionsPerUser,
@@ -117,6 +152,25 @@ router.get("/source-links/:id", async (req, res): Promise<void> => {
   }
   const [row] = await db.select().from(sourceLinksTable).where(eq(sourceLinksTable.id, params.data.id));
   if (!row) {
+    res.status(404).json({ error: "Source link not found" });
+    return;
+  }
+  // Fetch every challenge that owns this source link, then ensure the requester
+  // can access at least one of them. If the source link only powers private
+  // feuds the requester is not part of, we 404 (don't leak existence).
+  const linkedChallenges = await db
+    .select({
+      id: challengesTable.id,
+      visibility: challengesTable.visibility,
+      inviteToken: challengesTable.inviteToken,
+      creatorUserId: challengesTable.creatorUserId,
+    })
+    .from(challengesTable)
+    .where(eq(challengesTable.sourceLinkId, row.id));
+  const accessible = linkedChallenges.length === 0
+    ? true // orphan source link — no challenge means nothing to gate
+    : linkedChallenges.some((c) => canAccessChallenge(req, res, c));
+  if (!accessible) {
     res.status(404).json({ error: "Source link not found" });
     return;
   }

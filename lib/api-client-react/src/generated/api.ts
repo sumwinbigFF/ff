@@ -17,11 +17,13 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AcceptInviteResponse,
   ChallengeDetail,
   ChallengeWithStats,
   CreateSourceLinkBody,
   CreateSubmissionBody,
   DailyWinner,
+  GetChallengeParams,
   HealthStatus,
   LeaderboardEntry,
   ListChallengesParams,
@@ -751,22 +753,38 @@ export function useGetDailyWinners<
 /**
  * @summary Get a challenge by ID with top submissions
  */
-export const getGetChallengeUrl = (id: number) => {
-  return `/api/challenges/${id}`;
+export const getGetChallengeUrl = (id: number, params?: GetChallengeParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/challenges/${id}?${stringifiedParams}`
+    : `/api/challenges/${id}`;
 };
 
 export const getChallenge = async (
   id: number,
+  params?: GetChallengeParams,
   options?: RequestInit,
 ): Promise<ChallengeDetail> => {
-  return customFetch<ChallengeDetail>(getGetChallengeUrl(id), {
+  return customFetch<ChallengeDetail>(getGetChallengeUrl(id, params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getGetChallengeQueryKey = (id: number) => {
-  return [`/api/challenges/${id}`] as const;
+export const getGetChallengeQueryKey = (
+  id: number,
+  params?: GetChallengeParams,
+) => {
+  return [`/api/challenges/${id}`, ...(params ? [params] : [])] as const;
 };
 
 export const getGetChallengeQueryOptions = <
@@ -774,6 +792,7 @@ export const getGetChallengeQueryOptions = <
   TError = ErrorType<void>,
 >(
   id: number,
+  params?: GetChallengeParams,
   options?: {
     query?: UseQueryOptions<
       Awaited<ReturnType<typeof getChallenge>>,
@@ -785,11 +804,12 @@ export const getGetChallengeQueryOptions = <
 ) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getGetChallengeQueryKey(id);
+  const queryKey =
+    queryOptions?.queryKey ?? getGetChallengeQueryKey(id, params);
 
   const queryFn: QueryFunction<Awaited<ReturnType<typeof getChallenge>>> = ({
     signal,
-  }) => getChallenge(id, { signal, ...requestOptions });
+  }) => getChallenge(id, params, { signal, ...requestOptions });
 
   return {
     queryKey,
@@ -817,6 +837,7 @@ export function useGetChallenge<
   TError = ErrorType<void>,
 >(
   id: number,
+  params?: GetChallengeParams,
   options?: {
     query?: UseQueryOptions<
       Awaited<ReturnType<typeof getChallenge>>,
@@ -826,7 +847,7 @@ export function useGetChallenge<
     request?: SecondParameter<typeof customFetch>;
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetChallengeQueryOptions(id, options);
+  const queryOptions = getGetChallengeQueryOptions(id, params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -834,6 +855,90 @@ export function useGetChallenge<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Accept an invite to a private feud (sets invite cookie)
+ */
+export const getAcceptInviteUrl = (token: string) => {
+  return `/api/invites/${token}/accept`;
+};
+
+export const acceptInvite = async (
+  token: string,
+  options?: RequestInit,
+): Promise<AcceptInviteResponse> => {
+  return customFetch<AcceptInviteResponse>(getAcceptInviteUrl(token), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getAcceptInviteMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof acceptInvite>>,
+    TError,
+    { token: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof acceptInvite>>,
+  TError,
+  { token: string },
+  TContext
+> => {
+  const mutationKey = ["acceptInvite"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof acceptInvite>>,
+    { token: string }
+  > = (props) => {
+    const { token } = props ?? {};
+
+    return acceptInvite(token, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AcceptInviteMutationResult = NonNullable<
+  Awaited<ReturnType<typeof acceptInvite>>
+>;
+
+export type AcceptInviteMutationError = ErrorType<void>;
+
+/**
+ * @summary Accept an invite to a private feud (sets invite cookie)
+ */
+export const useAcceptInvite = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof acceptInvite>>,
+    TError,
+    { token: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof acceptInvite>>,
+  TError,
+  { token: string },
+  TContext
+> => {
+  return useMutation(getAcceptInviteMutationOptions(options));
+};
 
 /**
  * @summary Top 3 submissions for a challenge

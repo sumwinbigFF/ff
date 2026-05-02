@@ -10,6 +10,7 @@ import {
 import { getSubmissionsWithVotes, refreshChallengeStatuses } from "../lib/challengeQueries";
 import { evaluateUserBadges, updateStreak } from "../lib/badges";
 import { computePhase } from "../lib/lifecycle";
+import { canAccessChallenge, loadAccessibleChallenge } from "../lib/privateAccess";
 
 const router: IRouter = Router();
 
@@ -17,6 +18,15 @@ router.get("/challenges/:challengeId/submissions", async (req, res): Promise<voi
   const params = ListSubmissionsParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const access = await loadAccessibleChallenge(params.data.challengeId);
+  if (!access) {
+    res.status(404).json({ error: "Challenge not found" });
+    return;
+  }
+  if (!canAccessChallenge(req, res, access)) {
+    res.status(403).json({ error: "This is a private feud — invite required." });
     return;
   }
   const data = await getSubmissionsWithVotes(params.data.challengeId, req.userId);
@@ -32,6 +42,16 @@ router.post("/challenges/:challengeId/submissions", async (req, res): Promise<vo
   const parsed = CreateSubmissionBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const access = await loadAccessibleChallenge(params.data.challengeId);
+  if (!access) {
+    res.status(404).json({ error: "Challenge not found" });
+    return;
+  }
+  if (!canAccessChallenge(req, res, access)) {
+    res.status(403).json({ error: "This is a private feud — invite required." });
     return;
   }
 

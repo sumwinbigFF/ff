@@ -62,10 +62,23 @@ Each battle proceeds through three phases derived **in code** from `startAt` / `
 
 ### Pages
 
-- `/` — Home: hero with paste-link form (`useCreateSourceLink`), "Active Now" grid (`useListActiveChallenges`), "Past Showdowns" grid (`useListChallenges({ status: 'closed' })`).
-- `/challenges/:id` — Detail: outcome winner banner (when applicable), source link, `<PhaseTimeline>` + cooks/votes stats + `<NextActionsCard>` sidebar, Duel section (top-2), more-plates grid, Top Chef list. Submissions are gated to prep phase, votes gated to voting phase (server-enforced + UI-disabled).
+- `/` — Home: hero with paste-link form (`useCreateSourceLink`), "Make it a private feud" toggle, "Active Now" grid (`useListActiveChallenges`), "Past Showdowns" grid (`useListChallenges({ status: 'closed' })`).
+- `/challenges/:id` — Detail: outcome winner banner (when applicable), source link, `<PhaseTimeline>` + cooks/votes stats + `<NextActionsCard>` sidebar, Duel section (top-2), more-plates grid, Top Chef list. Submissions are gated to prep phase, votes gated to voting phase (server-enforced + UI-disabled). For private feuds: PRIVATE pill in the header chip row, plus a creator-only invite-link banner.
+- `/invite/:token` — Invite acceptance page: POSTs to `/api/invites/:token/accept` (sets the `ff_invite_<id>` cookie), then redirects to `/challenges/:id`. Guarded with `firedRef` against StrictMode double-mount.
 - `/leaderboard` — Global leaderboard (`useGetUserLeaderboard`).
 - `/winners` — Today's daily winners (`useGetDailyWinners`).
+
+### Private Feuds (invite-only arenas)
+
+Architect's Ecosystem PDF "validation among friends" loop. A creator pastes a link with **Make it a private feud** toggled → server generates a 12-byte `inviteToken` (base64url) → sets the creator's invite cookie → redirects to the challenge page where an inline banner exposes the share URL `${origin}${BASE_URL}invite/${inviteToken}`.
+
+- **DB** (`lib/db/src/schema/challenges.ts`): `visibility` (text, default `'public'`), `inviteToken` (text, nullable, **unique**), `creatorUserId` (text, nullable). Unique constraint is safe because `NULL`s don't collide.
+- **Visibility filter** (`lib/challengeQueries.ts → getChallengesWithStats(filter, requesterUserId)`): `(visibility='public' OR (visibility='private' AND creator_user_id=$requesterUserId))`. The creator sees their own private feuds in their feed; everyone else sees only public.
+- **Access gate** (`lib/privateAccess.ts → canAccessChallenge`): allows when (a) public, (b) requester is the creator, (c) `ff_invite_<id>` cookie matches, or (d) `?inviteToken=` query matches (sets the cookie as a side effect). Helper `loadAccessibleChallenge(id)` does the minimum-cost lookup. **Every challenge-derived read endpoint is gated**: GET `/api/challenges/:id`, GET `/api/challenges/:id/leaderboard`, GET/POST `/api/challenges/:id/submissions`, POST `/api/submissions/:id/vote`. Always gate **before** the phase gate. `/api/challenges/daily-winners` filters by `visibility='public'` directly. `/api/source-links` (list) filters via `EXISTS` to source links that have at least one accessible challenge; `/api/source-links/:id` (single) returns 404 unless the requester can access at least one of the source link's challenges. 403 with `"This is a private feud — invite required."` on miss.
+- **`isCreator` flag**: ChallengeDetail (and the create-source-link response) include a server-computed `isCreator: boolean` field. The client **must not** compare user IDs itself — it can race with `useGetMe` and produce stale results. The Lock-banner on the arena page is gated by `challenge.isCreator === true`.
+- **Invite endpoint** (`routes/invites.ts`): `POST /api/invites/:token/accept` looks up the challenge by `inviteToken`, sets `ff_invite_<id>` cookie (1-year, httpOnly, sameSite=lax), returns `{ challengeId }`. 404 on unknown token. The pino-http req serializer in `app.ts` redacts `/api/invites/:token` path segments to `[REDACTED]` so tokens never appear in logs.
+- **Cookie naming** is per-challenge (`ff_invite_<id>`) so a user can hold many invites simultaneously.
+- **Seed** (`artifacts/api-server/src/scripts/seed.ts`): one private challenge "Kitchen Crew Ramen Cook-Off" with stable token `demo-invite-private-feud-2026` (creator = first seeded user) for reproducible testing.
 
 ### Brand & UI system (HelloFresh-inspired recipe-card aesthetic)
 

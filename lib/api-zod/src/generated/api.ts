@@ -73,6 +73,7 @@ export const ListSourceLinksResponse = zod.array(ListSourceLinksResponseItem);
 export const CreateSourceLinkBody = zod.object({
   url: zod.string(),
   title: zod.string().nullish(),
+  visibility: zod.enum(["public", "private"]).optional(),
 });
 
 /**
@@ -110,6 +111,14 @@ export const ListChallengesResponseItem = zod.object({
   endAt: zod.coerce.date(),
   phase: zod.enum(["prep", "voting", "outcome", "closed"]),
   status: zod.enum(["active", "closed"]),
+  visibility: zod.enum(["public", "private"]),
+  inviteToken: zod.string().nullable(),
+  creatorUserId: zod.string().nullable(),
+  isCreator: zod
+    .boolean()
+    .describe(
+      "True when the requesting session is the creator of this challenge.",
+    ),
   sponsorName: zod.string().nullable(),
   sponsorUrl: zod.string().nullable(),
   maxSubmissionsPerUser: zod.number().nullable(),
@@ -143,6 +152,14 @@ export const ListActiveChallengesResponseItem = zod.object({
   endAt: zod.coerce.date(),
   phase: zod.enum(["prep", "voting", "outcome", "closed"]),
   status: zod.enum(["active", "closed"]),
+  visibility: zod.enum(["public", "private"]),
+  inviteToken: zod.string().nullable(),
+  creatorUserId: zod.string().nullable(),
+  isCreator: zod
+    .boolean()
+    .describe(
+      "True when the requesting session is the creator of this challenge.",
+    ),
   sponsorName: zod.string().nullable(),
   sponsorUrl: zod.string().nullable(),
   maxSubmissionsPerUser: zod.number().nullable(),
@@ -187,6 +204,15 @@ export const GetChallengeParams = zod.object({
   id: zod.coerce.number(),
 });
 
+export const GetChallengeQueryParams = zod.object({
+  inviteToken: zod.coerce
+    .string()
+    .optional()
+    .describe(
+      "Invite token for private feuds. Sets the invite cookie when valid.",
+    ),
+});
+
 export const GetChallengeResponse = zod.object({
   id: zod.number(),
   sourceLinkId: zod.number(),
@@ -198,6 +224,14 @@ export const GetChallengeResponse = zod.object({
   endAt: zod.coerce.date(),
   phase: zod.enum(["prep", "voting", "outcome", "closed"]),
   status: zod.enum(["active", "closed"]),
+  visibility: zod.enum(["public", "private"]),
+  inviteToken: zod.string().nullable(),
+  creatorUserId: zod.string().nullable(),
+  isCreator: zod
+    .boolean()
+    .describe(
+      "True when the requesting session is the creator of this challenge. Server-computed so clients never compare user IDs themselves.",
+    ),
   sponsorName: zod.string().nullable(),
   sponsorUrl: zod.string().nullable(),
   maxSubmissionsPerUser: zod.number().nullable(),
@@ -241,6 +275,17 @@ export const GetChallengeResponse = zod.object({
     }),
   ),
   createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Accept an invite to a private feud (sets invite cookie)
+ */
+export const AcceptInviteParams = zod.object({
+  token: zod.coerce.string(),
+});
+
+export const AcceptInviteResponse = zod.object({
+  challengeId: zod.number(),
 });
 
 /**

@@ -59,10 +59,19 @@ export interface SourceLink {
   createdAt: string;
 }
 
+export type CreateSourceLinkBodyVisibility =
+  (typeof CreateSourceLinkBodyVisibility)[keyof typeof CreateSourceLinkBodyVisibility];
+
+export const CreateSourceLinkBodyVisibility = {
+  public: "public",
+  private: "private",
+} as const;
+
 export interface CreateSourceLinkBody {
   url: string;
   /** @nullable */
   title?: string | null;
+  visibility?: CreateSourceLinkBodyVisibility;
 }
 
 export type ChallengeWithStatsPhase =
@@ -83,6 +92,14 @@ export const ChallengeWithStatsStatus = {
   closed: "closed",
 } as const;
 
+export type ChallengeWithStatsVisibility =
+  (typeof ChallengeWithStatsVisibility)[keyof typeof ChallengeWithStatsVisibility];
+
+export const ChallengeWithStatsVisibility = {
+  public: "public",
+  private: "private",
+} as const;
+
 export interface ChallengeWithStats {
   id: number;
   sourceLinkId: number;
@@ -94,6 +111,13 @@ export interface ChallengeWithStats {
   endAt: string;
   phase: ChallengeWithStatsPhase;
   status: ChallengeWithStatsStatus;
+  visibility: ChallengeWithStatsVisibility;
+  /** @nullable */
+  inviteToken: string | null;
+  /** @nullable */
+  creatorUserId: string | null;
+  /** True when the requesting session is the creator of this challenge. */
+  isCreator: boolean;
   /** @nullable */
   sponsorName: string | null;
   /** @nullable */
@@ -113,6 +137,10 @@ export interface SourceLinkWithChallenge {
   challenge: ChallengeWithStats;
 }
 
+export interface AcceptInviteResponse {
+  challengeId: number;
+}
+
 export type ChallengeDetailPhase =
   (typeof ChallengeDetailPhase)[keyof typeof ChallengeDetailPhase];
 
@@ -129,6 +157,14 @@ export type ChallengeDetailStatus =
 export const ChallengeDetailStatus = {
   active: "active",
   closed: "closed",
+} as const;
+
+export type ChallengeDetailVisibility =
+  (typeof ChallengeDetailVisibility)[keyof typeof ChallengeDetailVisibility];
+
+export const ChallengeDetailVisibility = {
+  public: "public",
+  private: "private",
 } as const;
 
 export interface SubmissionWithVotes {
@@ -169,6 +205,13 @@ export interface ChallengeDetail {
   endAt: string;
   phase: ChallengeDetailPhase;
   status: ChallengeDetailStatus;
+  visibility: ChallengeDetailVisibility;
+  /** @nullable */
+  inviteToken: string | null;
+  /** @nullable */
+  creatorUserId: string | null;
+  /** True when the requesting session is the creator of this challenge. Server-computed so clients never compare user IDs themselves. */
+  isCreator: boolean;
   /** @nullable */
   sponsorName: string | null;
   /** @nullable */
@@ -223,3 +266,10 @@ export const ListChallengesStatus = {
   closed: "closed",
   all: "all",
 } as const;
+
+export type GetChallengeParams = {
+  /**
+   * Invite token for private feuds. Sets the invite cookie when valid.
+   */
+  inviteToken?: string;
+};

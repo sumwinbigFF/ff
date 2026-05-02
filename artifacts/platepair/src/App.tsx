@@ -7,6 +7,7 @@ import Home from "@/pages/home";
 import ChallengeDetail from "@/pages/challenge";
 import Leaderboard from "@/pages/leaderboard";
 import Winners from "@/pages/winners";
+import InviteAccept from "@/pages/invite";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -26,6 +27,7 @@ function Router() {
         <Switch>
           <Route path="/" component={Home} />
           <Route path="/challenges/:id" component={ChallengeDetail} />
+          <Route path="/invite/:token" component={InviteAccept} />
           <Route path="/leaderboard" component={Leaderboard} />
           <Route path="/winners" component={Winners} />
           <Route component={NotFound} />

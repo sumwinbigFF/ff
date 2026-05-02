@@ -181,6 +181,12 @@ paths:
           required: true
           schema:
             type: integer
+        - name: inviteToken
+          in: query
+          required: false
+          description: Invite token for private feuds. Sets the invite cookie when valid.
+          schema:
+            type: string
       responses:
         "200":
           description: Challenge detail
@@ -188,8 +194,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChallengeDetail"
+        "403":
+          description: Private feud — invite required
         "404":
           description: Not found
+
+  /invites/{token}/accept:
+    post:
+      operationId: acceptInvite
+      tags: [invites]
+      summary: Accept an invite to a private feud (sets invite cookie)
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Invite accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AcceptInviteResponse"
+        "404":
+          description: Invite not found or expired
 
   /challenges/{id}/leaderboard:
     get:
@@ -407,6 +436,9 @@ components:
           type: string
         title:
           type: ["string", "null"]
+        visibility:
+          type: string
+          enum: [public, private]
       required:
         - url
 
@@ -420,6 +452,14 @@ components:
       required:
         - sourceLink
         - challenge
+
+    AcceptInviteResponse:
+      type: object
+      properties:
+        challengeId:
+          type: integer
+      required:
+        - challengeId
 
     ChallengeWithStats:
       type: object
@@ -450,6 +490,16 @@ components:
         status:
           type: string
           enum: [active, closed]
+        visibility:
+          type: string
+          enum: [public, private]
+        inviteToken:
+          type: ["string", "null"]
+        creatorUserId:
+          type: ["string", "null"]
+        isCreator:
+          type: boolean
+          description: True when the requesting session is the creator of this challenge.
         sponsorName:
           type: ["string", "null"]
         sponsorUrl:
@@ -478,6 +528,10 @@ components:
         - endAt
         - phase
         - status
+        - visibility
+        - inviteToken
+        - creatorUserId
+        - isCreator
         - sponsorName
         - sponsorUrl
         - maxSubmissionsPerUser
@@ -516,6 +570,16 @@ components:
         status:
           type: string
           enum: [active, closed]
+        visibility:
+          type: string
+          enum: [public, private]
+        inviteToken:
+          type: ["string", "null"]
+        creatorUserId:
+          type: ["string", "null"]
+        isCreator:
+          type: boolean
+          description: True when the requesting session is the creator of this challenge. Server-computed so clients never compare user IDs themselves.
         sponsorName:
           type: ["string", "null"]
         sponsorUrl:
@@ -552,6 +616,10 @@ components:
         - endAt
         - phase
         - status
+        - visibility
+        - inviteToken
+        - creatorUserId
+        - isCreator
         - sponsorName
         - sponsorUrl
         - maxSubmissionsPerUser

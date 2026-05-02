@@ -1,4 +1,4 @@
-import { randomUUID } from "crypto";
+import { randomUUID, randomBytes } from "crypto";
 import { sql, eq } from "drizzle-orm";
 import {
   db, pool, usersTable, sourceLinksTable, challengesTable,
@@ -31,6 +31,7 @@ const CHALLENGES: Array<{
   srcIdx: number; title: string; prompt: string;
   startHoursAgo: number; endHoursFromNow: number;
   sponsorName?: string; sponsorUrl?: string; maxSubmissionsPerUser?: number;
+  visibility?: "public" | "private";
 }> = [
   // PREP — started 12h ago, 132h left → ~8% in (prep)
   { srcIdx: 0, title: "$5 Smashburger Showdown", prompt: "Recreate the smashburger hack — keep it under $5. Photo of your final plate.", startHoursAgo: 12, endHoursFromNow: 132 },
@@ -38,10 +39,14 @@ const CHALLENGES: Array<{
   { srcIdx: 1, title: "$10 Dinner Challenge", prompt: "Cook a full dinner for two with HelloFresh-style ingredients. Stay under $10.", startHoursAgo: 80, endHoursFromNow: 64, sponsorName: "HelloFresh", sponsorUrl: "https://www.hellofresh.com/", maxSubmissionsPerUser: 1 },
   // OUTCOME — started 130h ago, 14h left → ~90% in (outcome)
   { srcIdx: 2, title: "Hot Honey Chicken Faceoff", prompt: "Crispy chicken, hot honey, your twist. Plate it like a magazine cover.", startHoursAgo: 130, endHoursFromNow: 14 },
+  // PRIVATE — invite-only feud. Hidden from public lists.
+  { srcIdx: 3, title: "Kitchen Crew Ramen Cook-Off", prompt: "Friends-only feud — your favorite spicy ramen variant. Bring the heat.", startHoursAgo: 6, endHoursFromNow: 138, visibility: "private" },
   // CLOSED
   { srcIdx: 3, title: "60-Second Ramen Remix", prompt: "Spicy ramen, your way. Add one unexpected ingredient.", startHoursAgo: 200, endHoursFromNow: -56 },
   { srcIdx: 4, title: "Birria Taco Cheese-Pull Challenge", prompt: "Get the cheese pull, get the consomé. Best plate wins.", startHoursAgo: 220, endHoursFromNow: -76 },
 ];
+
+const SEED_PRIVATE_INVITE_TOKEN = "demo-invite-private-feud-2026";
 
 const SUBMISSION_DATA = [
   { plate: 1, caption: "Double smash, pickled red onion, special sauce. $4.80 total.", cost: 4.80, ingredients: "beef, brioche, cheddar, onion" },
@@ -96,6 +101,7 @@ async function main() {
     const startAt = new Date(now.getTime() - c.startHoursAgo * 60 * 60 * 1000);
     const endAt = new Date(now.getTime() + c.endHoursFromNow * 60 * 60 * 1000);
     const status = c.endHoursFromNow > 0 ? "active" : "closed";
+    const isPrivate = c.visibility === "private";
     const [row] = await db.insert(challengesTable).values({
       sourceLinkId: sourceLinkIds[c.srcIdx],
       title: c.title,
@@ -103,6 +109,11 @@ async function main() {
       startAt,
       endAt,
       status,
+      visibility: isPrivate ? "private" : "public",
+      // Use a stable token for the seed private feud so testing is reproducible.
+      inviteToken: isPrivate ? SEED_PRIVATE_INVITE_TOKEN : null,
+      // Pretend the first seeded user is the creator of any private feud.
+      creatorUserId: isPrivate ? userIds[0] : null,
       sponsorName: c.sponsorName ?? null,
       sponsorUrl: c.sponsorUrl ?? null,
       maxSubmissionsPerUser: c.maxSubmissionsPerUser ?? null,

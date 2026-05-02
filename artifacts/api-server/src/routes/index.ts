@@ -5,6 +5,7 @@ import sourceLinksRouter from "./sourceLinks";
 import challengesRouter from "./challenges";
 import submissionsRouter from "./submissions";
 import votesRouter from "./votes";
+import invitesRouter from "./invites";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(sourceLinksRouter);
 router.use(challengesRouter);
 router.use(submissionsRouter);
 router.use(votesRouter);
+router.use(invitesRouter);
 
 export default router;

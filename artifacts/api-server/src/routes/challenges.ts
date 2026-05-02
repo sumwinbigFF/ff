@@ -18,6 +18,7 @@ import {
   refreshChallengeStatuses,
 } from "../lib/challengeQueries";
 import { lifecycleDates, computePhase } from "../lib/lifecycle";
+import { canAccessChallenge, loadAccessibleChallenge } from "../lib/privateAccess";
 
 const router: IRouter = Router();
 
@@ -29,12 +30,12 @@ router.get("/challenges", async (req, res): Promise<void> => {
   }
   const status = parsed.data.status;
   const filter = status === "active" || status === "closed" ? status : undefined;
-  const data = await getChallengesWithStats(filter);
+  const data = await getChallengesWithStats(filter, req.userId);
   res.json(ListChallengesResponse.parse(data));
 });
 
-router.get("/challenges/active", async (_req, res): Promise<void> => {
-  const data = await getChallengesWithStats("active");
+router.get("/challenges/active", async (req, res): Promise<void> => {
+  const data = await getChallengesWithStats("active", req.userId);
   res.json(ListActiveChallengesResponse.parse(data));
 });
 
@@ -44,10 +45,11 @@ router.get("/challenges/daily-winners", async (_req, res): Promise<void> => {
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
 
+  // Daily Winners is a public surface — never expose private feuds here.
   const challenges = await db
     .select()
     .from(challengesTable)
-    .where(sql`${challengesTable.createdAt} >= ${todayStart}`);
+    .where(sql`${challengesTable.createdAt} >= ${todayStart} AND ${challengesTable.visibility} = 'public'`);
 
   const winners = [];
   for (const ch of challenges) {
@@ -78,6 +80,15 @@ router.get("/challenges/:id/leaderboard", async (req, res): Promise<void> => {
     res.status(400).json({ error: params.error.message });
     return;
   }
+  const c = await loadAccessibleChallenge(params.data.id);
+  if (!c) {
+    res.status(404).json({ error: "Challenge not found" });
+    return;
+  }
+  if (!canAccessChallenge(req, res, c)) {
+    res.status(403).json({ error: "This is a private feud — invite required." });
+    return;
+  }
   const data = await getChallengeLeaderboard(params.data.id);
   res.json(GetChallengeLeaderboardResponse.parse(data));
 });
@@ -99,6 +110,17 @@ router.get("/challenges/:id", async (req, res): Promise<void> => {
 
   if (!row) {
     res.status(404).json({ error: "Challenge not found" });
+    return;
+  }
+
+  const allowed = canAccessChallenge(req, res, {
+    id: row.challenges.id,
+    visibility: row.challenges.visibility,
+    inviteToken: row.challenges.inviteToken,
+    creatorUserId: row.challenges.creatorUserId,
+  });
+  if (!allowed) {
+    res.status(403).json({ error: "This is a private feud — invite required." });
     return;
   }
 
@@ -124,6 +146,10 @@ router.get("/challenges/:id", async (req, res): Promise<void> => {
       voteEndAt,
       phase,
       status: row.challenges.status,
+      visibility: row.challenges.visibility,
+      inviteToken: row.challenges.inviteToken,
+      creatorUserId: row.challenges.creatorUserId,
+      isCreator: !!req.userId && req.userId === row.challenges.creatorUserId,
       sponsorName: row.challenges.sponsorName,
       sponsorUrl: row.challenges.sponsorUrl,
       maxSubmissionsPerUser: row.challenges.maxSubmissionsPerUser,

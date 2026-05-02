@@ -3,6 +3,7 @@ import { db, votesTable, submissionsTable, usersTable, challengesTable } from "@
 import { eq, and, sql } from "drizzle-orm";
 import { ToggleVoteParams, ToggleVoteResponse } from "@workspace/api-zod";
 import { computePhase } from "../lib/lifecycle";
+import { canAccessChallenge } from "../lib/privateAccess";
 
 const router: IRouter = Router();
 
@@ -21,6 +22,15 @@ router.post("/submissions/:submissionId/vote", async (req, res): Promise<void> =
     .limit(1);
   if (!row) {
     res.status(404).json({ error: "Submission not found" });
+    return;
+  }
+  if (!canAccessChallenge(req, res, {
+    id: row.challenge.id,
+    visibility: row.challenge.visibility,
+    inviteToken: row.challenge.inviteToken,
+    creatorUserId: row.challenge.creatorUserId,
+  })) {
+    res.status(403).json({ error: "This is a private feud — invite required." });
     return;
   }
   const phase = computePhase(new Date(row.challenge.startAt), new Date(row.challenge.endAt), row.challenge.status);

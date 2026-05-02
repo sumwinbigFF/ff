@@ -13,10 +13,18 @@ app.use(
     logger,
     serializers: {
       req(req) {
+        // Strip query string AND redact secret-bearing path segments
+        // (e.g. invite tokens) so they never appear in request logs.
+        const path = req.url?.split("?")[0] ?? "";
+        const safeUrl = path.replace(
+          /^(\/api\/invites\/)[^/]+(\/.*)?$/,
+          (_match: string, prefix: string, rest: string | undefined) =>
+            `${prefix}[REDACTED]${rest ?? ""}`,
+        );
         return {
           id: req.id,
           method: req.method,
-          url: req.url?.split("?")[0],
+          url: safeUrl,
         };
       },
       res(res) {

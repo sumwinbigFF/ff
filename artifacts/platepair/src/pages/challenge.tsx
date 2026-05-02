@@ -255,9 +255,13 @@ function SubmitDialog({
 export default function ChallengeDetail() {
   const [, params] = useRoute("/challenges/:id");
   const id = params ? Number(params.id) : NaN;
-  const { data: challenge, isLoading, error } = useGetChallenge(Number.isFinite(id) ? id : 0, {
-    query: { enabled: Number.isFinite(id) && id > 0, queryKey: getGetChallengeQueryKey(id) },
-  });
+  const { data: challenge, isLoading, error } = useGetChallenge(
+    Number.isFinite(id) ? id : 0,
+    undefined,
+    {
+      query: { enabled: Number.isFinite(id) && id > 0, queryKey: getGetChallengeQueryKey(id) },
+    },
+  );
   const { data: me } = useGetMe();
   const { toast } = useToast();
   const [submitOpen, setSubmitOpen] = useState(false);
@@ -353,8 +357,22 @@ export default function ChallengeDetail() {
     duelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  // For private feuds, share the invite-token URL (so non-creators can unlock
+  // the cookie); for public feuds, share the canonical challenge URL.
+  const inviteUrl =
+    challenge.visibility === "private" && challenge.inviteToken && typeof window !== "undefined"
+      ? `${window.location.origin}${import.meta.env.BASE_URL}invite/${challenge.inviteToken}`
+      : null;
+  // Trust the server-computed flag — never compare user IDs on the client
+  // (the `me` query and the `challenge` query can race or use stale data).
+  const isCreator = challenge.isCreator === true;
+
   const handleShare = async () => {
-    const url = typeof window !== "undefined" ? window.location.href : "";
+    const url =
+      inviteUrl ?? (typeof window !== "undefined" ? window.location.href : "");
+    const description = inviteUrl
+      ? "Anyone with this link can join your private feud."
+      : "Send it to your kitchen crew.";
     try {
       if (typeof navigator !== "undefined" && navigator.share) {
         await navigator.share({ title: challenge.title, url });
@@ -362,7 +380,7 @@ export default function ChallengeDetail() {
       }
       if (typeof navigator !== "undefined" && navigator.clipboard) {
         await navigator.clipboard.writeText(url);
-        toast({ title: "Invite link copied", description: "Send it to your kitchen crew." });
+        toast({ title: "Invite link copied", description });
         return;
       }
     } catch {
@@ -370,6 +388,20 @@ export default function ChallengeDetail() {
       return;
     }
     toast({ title: "Copy this link", description: url });
+  };
+
+  const handleCopyInvite = async () => {
+    if (!inviteUrl) return;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(inviteUrl);
+        toast({ title: "Invite link copied", description: "Anyone with this link can join." });
+        return;
+      }
+    } catch {
+      // ignore
+    }
+    toast({ title: "Copy this link", description: inviteUrl });
   };
 
   return (
@@ -407,6 +439,14 @@ export default function ChallengeDetail() {
                   {platformIcon(challenge.sourceLink.platform)} {challenge.sourceLink.platform}
                 </span>
                 <PhaseBadge phase={livePhase} />
+                {challenge.visibility === "private" && (
+                  <span
+                    data-testid="badge-private"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-foreground/85 text-background font-eyebrow text-[10px]"
+                  >
+                    <Lock className="w-3 h-3" /> Private
+                  </span>
+                )}
               </div>
               <h1 className="font-display font-semibold text-4xl md:text-5xl lg:text-6xl tracking-tight leading-[1.05]">
                 {challenge.title}
@@ -439,6 +479,45 @@ export default function ChallengeDetail() {
                   <Users className="w-3.5 h-3.5" />
                   Limit: {challenge.maxSubmissionsPerUser} plate{challenge.maxSubmissionsPerUser === 1 ? "" : "s"} per cook.
                 </p>
+              )}
+
+              {/* Creator-only invite banner for private feuds */}
+              {isCreator && inviteUrl && (
+                <div
+                  data-testid="banner-invite"
+                  className="rounded-2xl border border-foreground/15 bg-foreground/[0.03] p-4 max-w-xl space-y-3"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-9 h-9 rounded-full bg-foreground/10 flex items-center justify-center shrink-0">
+                      <Lock className="w-4 h-4 text-foreground" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-eyebrow text-[10px] text-foreground/60">Your private feud</p>
+                      <p className="font-display font-semibold text-base">Invite your crew</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Anyone with this link can cook and vote. Only you and your invitees can see it.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Input
+                      readOnly
+                      value={inviteUrl}
+                      onFocus={(e) => e.currentTarget.select()}
+                      className="font-mono text-xs bg-card"
+                      data-testid="input-invite-url"
+                    />
+                    <Button
+                      type="button"
+                      onClick={handleCopyInvite}
+                      variant="outline"
+                      className="shrink-0 rounded-xl font-semibold"
+                      data-testid="button-copy-invite"
+                    >
+                      Copy
+                    </Button>
+                  </div>
+                </div>
               )}
             </div>
 
