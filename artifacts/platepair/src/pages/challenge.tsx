@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { PhaseTimeline, type Phase } from "@/components/phase-timeline";
 import { NextActionsCard } from "@/components/next-actions-card";
 import { TeamView } from "@/components/team-view";
+import { SurveyCard } from "@/components/survey-card";
 
 function platformIcon(p: string) {
   switch (p) {
@@ -579,6 +580,14 @@ export default function ChallengeDetail() {
           inviteToken={challenge.inviteToken}
           arenaTitle={challenge.title}
         />
+
+        {/* PDF#2 spec §2+§5: post-Arena survey for the +50 Architect bonus.
+            Server gates by phase + participant; mirror the same gate here so
+            the form only renders for the people who can act on it. */}
+        {(livePhase === "outcome" || livePhase === "closed") &&
+          (challenge.triRole.isFounder || challenge.triRole.isPartner || challenge.triRole.isJudge) && (
+            <SurveyCard challengeId={id} />
+          )}
 
         {/* The duel/plates/leaderboard surfaces only make sense once the
             Arena is activated — hide them while pending. */}

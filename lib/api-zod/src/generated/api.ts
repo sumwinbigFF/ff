@@ -38,6 +38,11 @@ export const GetMeResponse = zod.object({
     .describe(
       "True once the user has founded an Arena that completed Tri-Role activation.",
     ),
+  foundedClosedCount: zod
+    .number()
+    .describe(
+      'Number of Arenas this user founded that have already closed. Drives the \"Start your 2nd Arena\" CTA (>=1) and Pro upsells (>=2).\n',
+    ),
   createdAt: zod.coerce.date(),
 });
 
@@ -501,4 +506,58 @@ export const ToggleVoteParams = zod.object({
 export const ToggleVoteResponse = zod.object({
   voted: zod.boolean(),
   voteCount: zod.number(),
+});
+
+/**
+ * @summary Has the requester already submitted a survey for this Arena?
+ */
+export const GetArenaSurveyParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetArenaSurveyResponse = zod.object({
+  submitted: zod.boolean(),
+});
+
+/**
+ * Available to founder/partner/judge once the Arena is in the outcome or closed phase. Idempotent — re-submitting is a no-op (no double award).
+
+ * @summary Submit the post-Arena survey and claim the +50 Architect bonus
+ */
+export const SubmitArenaSurveyParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const submitArenaSurveyBodyQ1Max = 500;
+
+export const submitArenaSurveyBodyQ2Max = 500;
+
+export const submitArenaSurveyBodyQ3Max = 500;
+
+export const SubmitArenaSurveyBody = zod.object({
+  q1: zod
+    .string()
+    .max(submitArenaSurveyBodyQ1Max)
+    .optional()
+    .describe("Whose plate would you actually cook?"),
+  q2: zod
+    .string()
+    .max(submitArenaSurveyBodyQ2Max)
+    .optional()
+    .describe("Rate this battle 1-5"),
+  q3: zod
+    .string()
+    .max(submitArenaSurveyBodyQ3Max)
+    .optional()
+    .describe("What dish should we feature next?"),
+});
+
+export const SubmitArenaSurveyResponse = zod.object({
+  submitted: zod.boolean(),
+  awarded: zod
+    .boolean()
+    .describe(
+      "True if +50 was awarded on this call (false on idempotent re-submit).",
+    ),
+  pointsDelta: zod.number(),
 });

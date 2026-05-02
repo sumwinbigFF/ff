@@ -5,6 +5,7 @@ import {
   useListActiveChallenges,
   useListChallenges,
   useCreateSourceLink,
+  useGetMe,
   getListActiveChallengesQueryKey,
   getListChallengesQueryKey,
   type ChallengeWithStats,
@@ -180,6 +181,7 @@ export default function Home() {
 
   const { data: active, isLoading: activeLoading } = useListActiveChallenges();
   const { data: closed, isLoading: closedLoading } = useListChallenges({ status: "closed" });
+  const { data: me } = useGetMe();
 
   useEffect(() => {
     inputRef.current?.focus({ preventScroll: true });
@@ -227,12 +229,55 @@ export default function Home() {
   }
 
   const featured = active?.[0];
+  // PDF#2 spec §3: "After completing one battle, the dashboard automatically
+  // surfaces a 'Start Your 2nd Arena' tile, highlighting the points they've
+  // already accumulated." Server returns foundedClosedCount on /users/me.
+  const showSecondArenaTile = (me?.foundedClosedCount ?? 0) >= 1;
+  const showProUpsell = (me?.foundedClosedCount ?? 0) >= 2;
 
   return (
     <div className="min-h-[calc(100dvh-4rem)] bg-background">
       {/* HERO — recipe-card aesthetic: cream bg, photo collage on right */}
       <section className="relative border-b border-border overflow-hidden">
         <div className="container mx-auto px-4 py-12 md:py-20 relative">
+          {/* PDF#2 spec §3 — "Architect Streak". After completing 1+ Arenas
+              the dashboard prompts you to start your 2nd; after 2+ we surface
+              the FineFeud Pro upsell. Both ride above the hero so returning
+              architects never have to scroll for their next move. */}
+          {showSecondArenaTile && (
+            <div
+              data-testid="second-arena-tile"
+              className="mb-8 rounded-2xl border border-primary/30 bg-primary/5 p-4 sm:p-5 flex items-center gap-4"
+            >
+              <div className="w-10 h-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-eyebrow text-[10px] text-primary">
+                  {showProUpsell ? "High-Intent Architect" : "Architect Streak"}
+                </p>
+                <p className="font-display font-semibold text-base sm:text-lg leading-tight">
+                  {showProUpsell
+                    ? "You\u2019ve closed 2 Arenas — unlock FineFeud Pro for private battles."
+                    : "You\u2019ve banked points. Ready to spin up your 2nd Arena?"}
+                  {typeof me?.points === "number" && (
+                    <span className="ml-2 text-primary">{me.points} pts</span>
+                  )}
+                </p>
+              </div>
+              <Button
+                type="button"
+                onClick={() => inputRef.current?.focus()}
+                size="sm"
+                variant={showProUpsell ? "default" : "outline"}
+                className="shrink-0 rounded-xl font-semibold"
+                data-testid="second-arena-cta"
+              >
+                {showProUpsell ? "Go Pro" : "Start the next Arena"}
+                <ArrowRight className="w-4 h-4 ml-1.5" />
+              </Button>
+            </div>
+          )}
           <div className="grid lg:grid-cols-[1.1fr_1fr] gap-12 lg:gap-16 items-center">
             {/* Left: pitch + paste */}
             <div className="max-w-xl">

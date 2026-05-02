@@ -20,6 +20,8 @@ tags:
     description: Votes on submissions
   - name: users
     description: User session and stats
+  - name: surveys
+    description: Post-arena Architect surveys (data collection + +50 bonus)
 paths:
   /healthz:
     get:
@@ -316,6 +318,61 @@ paths:
         "404":
           description: Submission not found
 
+  /challenges/{id}/survey:
+    get:
+      operationId: getArenaSurvey
+      tags: [surveys]
+      summary: Has the requester already submitted a survey for this Arena?
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Survey state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArenaSurveyState"
+        "403":
+          description: Not a participant of this Arena
+        "404":
+          description: Challenge not found
+    post:
+      operationId: submitArenaSurvey
+      tags: [surveys]
+      summary: Submit the post-Arena survey and claim the +50 Architect bonus
+      description: >
+        Available to founder/partner/judge once the Arena is in the outcome or
+        closed phase. Idempotent — re-submitting is a no-op (no double award).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitArenaSurveyBody"
+      responses:
+        "200":
+          description: Survey accepted (awarded indicates whether +50 was paid this call)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmitArenaSurveyResponse"
+        "400":
+          description: Arena is not yet in the outcome/closed phase
+        "403":
+          description: Not a participant of this Arena
+        "404":
+          description: Challenge not found
+
 components:
   schemas:
     HealthStatus:
@@ -348,6 +405,11 @@ components:
         proArchitect:
           type: boolean
           description: True once the user has founded an Arena that completed Tri-Role activation.
+        foundedClosedCount:
+          type: integer
+          description: >
+            Number of Arenas this user founded that have already closed.
+            Drives the "Start your 2nd Arena" CTA (>=1) and Pro upsells (>=2).
         createdAt:
           type: string
           format: date-time
@@ -360,6 +422,7 @@ components:
         - badges
         - streakDays
         - proArchitect
+        - foundedClosedCount
         - createdAt
 
     Badge:
@@ -796,6 +859,45 @@ components:
       required:
         - voted
         - voteCount
+
+    ArenaSurveyState:
+      type: object
+      properties:
+        submitted:
+          type: boolean
+      required:
+        - submitted
+
+    SubmitArenaSurveyBody:
+      type: object
+      properties:
+        q1:
+          type: string
+          description: "Whose plate would you actually cook?"
+          maxLength: 500
+        q2:
+          type: string
+          description: "Rate this battle 1-5"
+          maxLength: 500
+        q3:
+          type: string
+          description: "What dish should we feature next?"
+          maxLength: 500
+
+    SubmitArenaSurveyResponse:
+      type: object
+      properties:
+        submitted:
+          type: boolean
+        awarded:
+          type: boolean
+          description: True if +50 was awarded on this call (false on idempotent re-submit).
+        pointsDelta:
+          type: integer
+      required:
+        - submitted
+        - awarded
+        - pointsDelta
 
     DailyWinner:
       type: object

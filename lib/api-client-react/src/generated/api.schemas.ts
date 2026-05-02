@@ -26,6 +26,9 @@ export interface User {
   streakDays: number;
   /** True once the user has founded an Arena that completed Tri-Role activation. */
   proArchitect: boolean;
+  /** Number of Arenas this user founded that have already closed. Drives the "Start your 2nd Arena" CTA (>=1) and Pro upsells (>=2).
+   */
+  foundedClosedCount: number;
   createdAt: string;
 }
 
@@ -333,6 +336,35 @@ export interface CreateSubmissionBody {
 export interface VoteResult {
   voted: boolean;
   voteCount: number;
+}
+
+export interface ArenaSurveyState {
+  submitted: boolean;
+}
+
+export interface SubmitArenaSurveyBody {
+  /**
+   * Whose plate would you actually cook?
+   * @maxLength 500
+   */
+  q1?: string;
+  /**
+   * Rate this battle 1-5
+   * @maxLength 500
+   */
+  q2?: string;
+  /**
+   * What dish should we feature next?
+   * @maxLength 500
+   */
+  q3?: string;
+}
+
+export interface SubmitArenaSurveyResponse {
+  submitted: boolean;
+  /** True if +50 was awarded on this call (false on idempotent re-submit). */
+  awarded: boolean;
+  pointsDelta: number;
 }
 
 export interface DailyWinner {

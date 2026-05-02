@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { db, usersTable, userBadgesTable } from "@workspace/db";
-import { eq, inArray, desc } from "drizzle-orm";
+import { db, usersTable, userBadgesTable, challengesTable } from "@workspace/db";
+import { eq, inArray, desc, and, sql } from "drizzle-orm";
 import { GetMeResponse, GetUserLeaderboardResponse } from "@workspace/api-zod";
 
 const router: IRouter = Router();
@@ -17,6 +17,17 @@ router.get("/users/me", async (req, res): Promise<void> => {
     .where(eq(userBadgesTable.userId, req.userId))
     .orderBy(desc(userBadgesTable.earnedAt));
 
+  // PDF#2 spec §3: "Architect Streak" — surface "Start your 2nd Arena" once
+  // the user has at least one closed founded arena. Counted server-side so
+  // the client never has to fetch the full list just to render the CTA.
+  const [{ count: foundedClosedCount }] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(challengesTable)
+    .where(and(
+      eq(challengesTable.founderId, req.userId),
+      eq(challengesTable.status, "closed"),
+    ));
+
   res.json(
     GetMeResponse.parse({
       id: user.id,
@@ -26,6 +37,7 @@ router.get("/users/me", async (req, res): Promise<void> => {
       winCount: user.winCount,
       streakDays: user.streakDays,
       proArchitect: user.proArchitect,
+      foundedClosedCount: Number(foundedClosedCount) || 0,
       badges: badges.map((b) => ({
         id: b.badgeId,
         name: b.badgeName,

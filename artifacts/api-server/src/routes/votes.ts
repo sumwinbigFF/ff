@@ -65,10 +65,18 @@ router.post("/submissions/:submissionId/vote", async (req, res): Promise<void> =
 
     let voted: boolean;
     if (inserted.length > 0) {
+      // PDF#2 spec §2 + §5: "Phase 2 (Vote/Duel): Points awarded for active
+      // voting." Voter gets +2 for engaging; submission author still gets +1
+      // for receiving the vote. Both awards live in the same transaction as
+      // the vote insert so the points and the vote can never disagree.
       await tx
         .update(usersTable)
         .set({ points: sql`${usersTable.points} + 1` })
         .where(eq(usersTable.id, row.submission.userId));
+      await tx
+        .update(usersTable)
+        .set({ points: sql`${usersTable.points} + 2` })
+        .where(eq(usersTable.id, req.userId));
       voted = true;
     } else {
       const deleted = await tx
@@ -79,10 +87,16 @@ router.post("/submissions/:submissionId/vote", async (req, res): Promise<void> =
         ))
         .returning({ id: votesTable.id });
       if (deleted.length > 0) {
+        // Symmetric refund — clamp at 0 so a user can never go negative even
+        // if they un-vote after admin point adjustments.
         await tx
           .update(usersTable)
           .set({ points: sql`GREATEST(0, ${usersTable.points} - 1)` })
           .where(eq(usersTable.id, row.submission.userId));
+        await tx
+          .update(usersTable)
+          .set({ points: sql`GREATEST(0, ${usersTable.points} - 2)` })
+          .where(eq(usersTable.id, req.userId));
       }
       voted = false;
     }

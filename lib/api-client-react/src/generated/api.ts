@@ -19,6 +19,7 @@ import type {
 import type {
   AcceptInviteBody,
   AcceptInviteResponse,
+  ArenaSurveyState,
   ChallengeDetail,
   ChallengeWithStats,
   CreateSourceLinkBody,
@@ -31,6 +32,8 @@ import type {
   SourceLink,
   SourceLinkWithChallenge,
   SubmissionWithVotes,
+  SubmitArenaSurveyBody,
+  SubmitArenaSurveyResponse,
   User,
   UserLeaderboardEntry,
   VoteResult,
@@ -1293,4 +1296,180 @@ export const useToggleVote = <
   TContext
 > => {
   return useMutation(getToggleVoteMutationOptions(options));
+};
+
+/**
+ * @summary Has the requester already submitted a survey for this Arena?
+ */
+export const getGetArenaSurveyUrl = (id: number) => {
+  return `/api/challenges/${id}/survey`;
+};
+
+export const getArenaSurvey = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ArenaSurveyState> => {
+  return customFetch<ArenaSurveyState>(getGetArenaSurveyUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetArenaSurveyQueryKey = (id: number) => {
+  return [`/api/challenges/${id}/survey`] as const;
+};
+
+export const getGetArenaSurveyQueryOptions = <
+  TData = Awaited<ReturnType<typeof getArenaSurvey>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getArenaSurvey>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetArenaSurveyQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getArenaSurvey>>> = ({
+    signal,
+  }) => getArenaSurvey(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getArenaSurvey>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetArenaSurveyQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getArenaSurvey>>
+>;
+export type GetArenaSurveyQueryError = ErrorType<void>;
+
+/**
+ * @summary Has the requester already submitted a survey for this Arena?
+ */
+
+export function useGetArenaSurvey<
+  TData = Awaited<ReturnType<typeof getArenaSurvey>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getArenaSurvey>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetArenaSurveyQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Available to founder/partner/judge once the Arena is in the outcome or closed phase. Idempotent — re-submitting is a no-op (no double award).
+
+ * @summary Submit the post-Arena survey and claim the +50 Architect bonus
+ */
+export const getSubmitArenaSurveyUrl = (id: number) => {
+  return `/api/challenges/${id}/survey`;
+};
+
+export const submitArenaSurvey = async (
+  id: number,
+  submitArenaSurveyBody: SubmitArenaSurveyBody,
+  options?: RequestInit,
+): Promise<SubmitArenaSurveyResponse> => {
+  return customFetch<SubmitArenaSurveyResponse>(getSubmitArenaSurveyUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(submitArenaSurveyBody),
+  });
+};
+
+export const getSubmitArenaSurveyMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitArenaSurvey>>,
+    TError,
+    { id: number; data: BodyType<SubmitArenaSurveyBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof submitArenaSurvey>>,
+  TError,
+  { id: number; data: BodyType<SubmitArenaSurveyBody> },
+  TContext
+> => {
+  const mutationKey = ["submitArenaSurvey"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof submitArenaSurvey>>,
+    { id: number; data: BodyType<SubmitArenaSurveyBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return submitArenaSurvey(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SubmitArenaSurveyMutationResult = NonNullable<
+  Awaited<ReturnType<typeof submitArenaSurvey>>
+>;
+export type SubmitArenaSurveyMutationBody = BodyType<SubmitArenaSurveyBody>;
+export type SubmitArenaSurveyMutationError = ErrorType<void>;
+
+/**
+ * @summary Submit the post-Arena survey and claim the +50 Architect bonus
+ */
+export const useSubmitArenaSurvey = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitArenaSurvey>>,
+    TError,
+    { id: number; data: BodyType<SubmitArenaSurveyBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof submitArenaSurvey>>,
+  TError,
+  { id: number; data: BodyType<SubmitArenaSurveyBody> },
+  TContext
+> => {
+  return useMutation(getSubmitArenaSurveyMutationOptions(options));
 };
