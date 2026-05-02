@@ -356,6 +356,12 @@ components:
           type: integer
         submissionCount:
           type: integer
+        streakDays:
+          type: integer
+        badges:
+          type: array
+          items:
+            type: string
       required:
         - rank
         - userId
@@ -363,6 +369,8 @@ components:
         - points
         - winCount
         - submissionCount
+        - streakDays
+        - badges
 
     SourceLink:
       type: object
@@ -437,6 +445,8 @@ components:
           type: ["string", "null"]
         sponsorUrl:
           type: ["string", "null"]
+        maxSubmissionsPerUser:
+          type: ["integer", "null"]
         coverImage:
           type: ["string", "null"]
         submissionCount:
@@ -458,6 +468,7 @@ components:
         - status
         - sponsorName
         - sponsorUrl
+        - maxSubmissionsPerUser
         - coverImage
         - submissionCount
         - voteCount
@@ -488,6 +499,8 @@ components:
           type: ["string", "null"]
         sponsorUrl:
           type: ["string", "null"]
+        maxSubmissionsPerUser:
+          type: ["integer", "null"]
         coverImage:
           type: ["string", "null"]
         submissionCount:
@@ -517,6 +530,7 @@ components:
         - status
         - sponsorName
         - sponsorUrl
+        - maxSubmissionsPerUser
         - coverImage
         - submissionCount
         - voteCount

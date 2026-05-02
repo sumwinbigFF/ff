@@ -1,4 +1,5 @@
 import { useGetUserLeaderboard } from "@workspace/api-client-react";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Crown, Medal, Award, Trophy, Flame } from "lucide-react";
@@ -51,10 +52,24 @@ export default function Leaderboard() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-display font-bold text-lg uppercase tracking-wide truncate">{u.displayName}</p>
-                    <div className="flex items-center gap-4 text-xs text-muted-foreground mt-0.5">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground mt-0.5">
                       <span><strong className="text-foreground">{u.winCount}</strong> wins</span>
                       <span><strong className="text-foreground">{u.submissionCount}</strong> plates</span>
+                      {u.streakDays > 0 && (
+                        <span className="inline-flex items-center gap-1 text-primary font-bold">
+                          <Flame className="w-3 h-3" /> {u.streakDays}-day streak
+                        </span>
+                      )}
                     </div>
+                    {u.badges.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {u.badges.map((b) => (
+                          <Badge key={b} variant="secondary" className="text-[10px] uppercase tracking-wider font-bold">
+                            {b}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
                   </div>
                   <div className="text-right shrink-0">
                     <p className="font-display font-bold text-2xl text-primary">{u.points}</p>

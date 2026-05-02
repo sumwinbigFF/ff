@@ -13,6 +13,7 @@ export const challengesTable = pgTable("challenges", {
   status: text("status").notNull().default("active"),
   sponsorName: text("sponsor_name"),
   sponsorUrl: text("sponsor_url"),
+  maxSubmissionsPerUser: integer("max_submissions_per_user"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

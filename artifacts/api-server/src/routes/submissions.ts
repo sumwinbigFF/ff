@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, submissionsTable, challengesTable, usersTable } from "@workspace/db";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
   CreateSubmissionBody,
   CreateSubmissionParams,
@@ -8,7 +8,7 @@ import {
   ListSubmissionsResponse,
 } from "@workspace/api-zod";
 import { getSubmissionsWithVotes, refreshChallengeStatuses } from "../lib/challengeQueries";
-import { evaluateUserBadges } from "../lib/badges";
+import { evaluateUserBadges, updateStreak } from "../lib/badges";
 
 const router: IRouter = Router();
 
@@ -35,34 +35,66 @@ router.post("/challenges/:challengeId/submissions", async (req, res): Promise<vo
   }
 
   await refreshChallengeStatuses();
-  const [challenge] = await db
-    .select()
-    .from(challengesTable)
-    .where(eq(challengesTable.id, params.data.challengeId))
-    .limit(1);
-  if (!challenge) {
+  const cost = parsed.data.cost != null ? String(parsed.data.cost) : null;
+
+  // Lock the challenge row inside a transaction so the count-then-insert is
+  // atomic per challenge — two concurrent submissions cannot both pass the
+  // maxSubmissionsPerUser cap.
+  const txResult = await db.transaction(async (tx) => {
+    const lockRows = await tx.execute<{
+      id: number; status: string; end_at: Date; max_submissions_per_user: number | null;
+    }>(sql`
+      SELECT id, status, end_at, max_submissions_per_user
+      FROM challenges
+      WHERE id = ${params.data.challengeId}
+      FOR UPDATE
+    `);
+    const challenge = (lockRows as unknown as {
+      rows: { id: number; status: string; end_at: Date; max_submissions_per_user: number | null }[];
+    }).rows[0];
+    if (!challenge) return { kind: "notFound" as const };
+    if (challenge.status !== "active" || new Date(challenge.end_at).getTime() <= Date.now()) {
+      return { kind: "closed" as const };
+    }
+    if (challenge.max_submissions_per_user != null) {
+      const [{ existing }] = await tx
+        .select({ existing: sql<number>`count(*)::int` })
+        .from(submissionsTable)
+        .where(and(eq(submissionsTable.challengeId, challenge.id), eq(submissionsTable.userId, req.userId)));
+      if (existing >= challenge.max_submissions_per_user) {
+        return { kind: "limit" as const, max: challenge.max_submissions_per_user };
+      }
+    }
+    const [submission] = await tx
+      .insert(submissionsTable)
+      .values({
+        challengeId: params.data.challengeId,
+        userId: req.userId,
+        mediaUrl: parsed.data.mediaUrl,
+        caption: parsed.data.caption,
+        cost,
+        ingredients: parsed.data.ingredients ?? null,
+        pointsEarned: 5,
+      })
+      .returning();
+    return { kind: "ok" as const, submission };
+  });
+
+  if (txResult.kind === "notFound") {
     res.status(404).json({ error: "Challenge not found" });
     return;
   }
-  if (challenge.status !== "active" || new Date(challenge.endAt).getTime() <= Date.now()) {
+  if (txResult.kind === "closed") {
     res.status(400).json({ error: "This battle is over." });
     return;
   }
-
-  const cost = parsed.data.cost != null ? String(parsed.data.cost) : null;
-
-  const [submission] = await db
-    .insert(submissionsTable)
-    .values({
-      challengeId: params.data.challengeId,
-      userId: req.userId,
-      mediaUrl: parsed.data.mediaUrl,
-      caption: parsed.data.caption,
-      cost,
-      ingredients: parsed.data.ingredients ?? null,
-      pointsEarned: 5,
-    })
-    .returning();
+  if (txResult.kind === "limit") {
+    res.status(409).json({
+      error: `Limit reached: ${txResult.max} plate${txResult.max === 1 ? "" : "s"} per cook in this arena.`,
+    });
+    return;
+  }
+  const submission = txResult.submission;
 
   await db
     .update(usersTable)
@@ -72,6 +104,7 @@ router.post("/challenges/:challengeId/submissions", async (req, res): Promise<vo
     })
     .where(eq(usersTable.id, req.userId));
 
+  await updateStreak(req.userId);
   await evaluateUserBadges(req.userId);
 
   const list = await getSubmissionsWithVotes(params.data.challengeId, req.userId);

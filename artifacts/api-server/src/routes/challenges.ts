@@ -119,6 +119,7 @@ router.get("/challenges/:id", async (req, res): Promise<void> => {
       status: row.challenges.status,
       sponsorName: row.challenges.sponsorName,
       sponsorUrl: row.challenges.sponsorUrl,
+      maxSubmissionsPerUser: row.challenges.maxSubmissionsPerUser,
       coverImage,
       submissionCount,
       voteCount,

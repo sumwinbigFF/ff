@@ -26,7 +26,7 @@ import { Countdown } from "@/components/countdown";
 import { useToast } from "@/hooks/use-toast";
 import {
   Heart, Trophy, Plus, ExternalLink, ChefHat, Music2, Instagram, Youtube, Globe,
-  Crown, Medal, Award, ArrowLeft,
+  Crown, Medal, Award, ArrowLeft, Sparkles, ShoppingBag,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -249,6 +249,36 @@ export default function ChallengeDetail() {
               >
                 <ExternalLink className="w-4 h-4" /> Watch the original hack
               </a>
+              {challenge.sponsorName && (
+                <Card className="border-2 border-accent/40 bg-accent/5 max-w-xl">
+                  <CardContent className="p-4 flex items-center gap-4">
+                    <div className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center shrink-0">
+                      <Sparkles className="w-5 h-5 text-accent-foreground" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-foreground/60">Sponsored Arena</p>
+                      <p className="font-display font-bold uppercase tracking-wide truncate">{challenge.sponsorName}</p>
+                    </div>
+                    {challenge.sponsorUrl && (
+                      <a
+                        href={challenge.sponsorUrl}
+                        target="_blank"
+                        rel="noopener noreferrer sponsored"
+                        className="shrink-0"
+                      >
+                        <Button size="sm" className="font-bold uppercase tracking-wider gap-2">
+                          <ShoppingBag className="w-4 h-4" /> Get ingredients
+                        </Button>
+                      </a>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+              {challenge.maxSubmissionsPerUser != null && (
+                <p className="text-xs text-muted-foreground">
+                  Limit: {challenge.maxSubmissionsPerUser} plate{challenge.maxSubmissionsPerUser === 1 ? "" : "s"} per cook.
+                </p>
+              )}
             </div>
             <div className="flex flex-col gap-3 lg:items-end">
               <SubmitDialog challengeId={id} disabled={isClosed} />

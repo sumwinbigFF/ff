@@ -46,6 +46,8 @@ export const GetUserLeaderboardResponseItem = zod.object({
   points: zod.number(),
   winCount: zod.number(),
   submissionCount: zod.number(),
+  streakDays: zod.number(),
+  badges: zod.array(zod.string()),
 });
 export const GetUserLeaderboardResponse = zod.array(
   GetUserLeaderboardResponseItem,
@@ -107,6 +109,7 @@ export const ListChallengesResponseItem = zod.object({
   status: zod.enum(["active", "closed"]),
   sponsorName: zod.string().nullable(),
   sponsorUrl: zod.string().nullable(),
+  maxSubmissionsPerUser: zod.number().nullable(),
   coverImage: zod.string().nullable(),
   submissionCount: zod.number(),
   voteCount: zod.number(),
@@ -136,6 +139,7 @@ export const ListActiveChallengesResponseItem = zod.object({
   status: zod.enum(["active", "closed"]),
   sponsorName: zod.string().nullable(),
   sponsorUrl: zod.string().nullable(),
+  maxSubmissionsPerUser: zod.number().nullable(),
   coverImage: zod.string().nullable(),
   submissionCount: zod.number(),
   voteCount: zod.number(),
@@ -187,6 +191,7 @@ export const GetChallengeResponse = zod.object({
   status: zod.enum(["active", "closed"]),
   sponsorName: zod.string().nullable(),
   sponsorUrl: zod.string().nullable(),
+  maxSubmissionsPerUser: zod.number().nullable(),
   coverImage: zod.string().nullable(),
   submissionCount: zod.number(),
   voteCount: zod.number(),

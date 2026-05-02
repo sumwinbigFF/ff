@@ -22,9 +22,12 @@ const SOURCE_LINKS = [
   { url: "https://www.instagram.com/reel/Cdef456/", platform: "instagram", title: "Crispy Birria Tacos" },
 ];
 
-const CHALLENGES = [
+const CHALLENGES: Array<{
+  srcIdx: number; title: string; prompt: string; hoursFromNow: number;
+  sponsorName?: string; sponsorUrl?: string; maxSubmissionsPerUser?: number;
+}> = [
   { srcIdx: 0, title: "$5 Smashburger Showdown", prompt: "Recreate the smashburger hack — keep it under $5. Photo of your final plate.", hoursFromNow: 36 },
-  { srcIdx: 1, title: "Rainbow Buddha Bowl Battle", prompt: "Most colorful, balanced, photogenic bowl wins. Show us your veggies.", hoursFromNow: 24 },
+  { srcIdx: 1, title: "$10 Dinner Challenge", prompt: "Cook a full dinner for two with HelloFresh-style ingredients. Stay under $10.", hoursFromNow: 24, sponsorName: "HelloFresh", sponsorUrl: "https://www.hellofresh.com/", maxSubmissionsPerUser: 1 },
   { srcIdx: 2, title: "Hot Honey Chicken Faceoff", prompt: "Crispy chicken, hot honey, your twist. Plate it like a magazine cover.", hoursFromNow: 12 },
   { srcIdx: 3, title: "60-Second Ramen Remix", prompt: "Spicy ramen, your way. Add one unexpected ingredient.", hoursFromNow: -8 },
   { srcIdx: 4, title: "Birria Taco Cheese-Pull Challenge", prompt: "Get the cheese pull, get the consomé. Best plate wins.", hoursFromNow: -24 },
@@ -90,6 +93,9 @@ async function main() {
       startAt,
       endAt,
       status,
+      sponsorName: c.sponsorName ?? null,
+      sponsorUrl: c.sponsorUrl ?? null,
+      maxSubmissionsPerUser: c.maxSubmissionsPerUser ?? null,
     }).returning();
     challengeIds.push(row.id);
   }

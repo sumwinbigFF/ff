@@ -34,6 +34,8 @@ export interface UserLeaderboardEntry {
   points: number;
   winCount: number;
   submissionCount: number;
+  streakDays: number;
+  badges: string[];
 }
 
 export type SourceLinkPlatform =
@@ -83,6 +85,8 @@ export interface ChallengeWithStats {
   sponsorName: string | null;
   /** @nullable */
   sponsorUrl: string | null;
+  /** @nullable */
+  maxSubmissionsPerUser: number | null;
   /** @nullable */
   coverImage: string | null;
   submissionCount: number;
@@ -143,6 +147,8 @@ export interface ChallengeDetail {
   sponsorName: string | null;
   /** @nullable */
   sponsorUrl: string | null;
+  /** @nullable */
+  maxSubmissionsPerUser: number | null;
   /** @nullable */
   coverImage: string | null;
   submissionCount: number;

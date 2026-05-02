@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { db, userBadgesTable, usersTable, submissionsTable, votesTable } from "@workspace/db";
+import { db, userBadgesTable, usersTable, submissionsTable } from "@workspace/db";
 import { and, eq, sql } from "drizzle-orm";
 
 export interface BadgeDef {
@@ -71,6 +71,58 @@ export async function evaluateUserBadges(userId: string): Promise<void> {
 
   if (proteinCount >= 5) await awardBadgeIfMissing(userId, "HIGH_PROTEIN");
 
+  // Top Chef = finished in the top 3 of at least 3 distinct CLOSED challenges.
+  // Active challenges don't count — placements aren't final until the battle ends.
+  // We rank submissions per challenge by vote count (DENSE_RANK), then count
+  // distinct closed challenges where this user holds rank <= 3.
+  const [{ topThreeCount }] = await db.execute<{ topThreeCount: number }>(sql`
+    WITH ranked AS (
+      SELECT
+        s.challenge_id,
+        s.user_id,
+        DENSE_RANK() OVER (
+          PARTITION BY s.challenge_id
+          ORDER BY (SELECT COUNT(*) FROM votes v WHERE v.submission_id = s.id) DESC
+        ) AS rk
+      FROM submissions s
+      INNER JOIN challenges c ON c.id = s.challenge_id
+      WHERE c.status = 'closed'
+    )
+    SELECT COUNT(DISTINCT challenge_id)::int AS "topThreeCount"
+    FROM ranked
+    WHERE user_id = ${userId} AND rk <= 3
+  `).then((r) => (r as unknown as { rows: { topThreeCount: number }[] }).rows);
+
+  if (topThreeCount >= 3) await awardBadgeIfMissing(userId, "TOP_CHEF");
+}
+
+/**
+ * Bumps the user's daily-submission streak. Called after a successful submission.
+ * - Same calendar day: no change.
+ * - Yesterday: streak += 1.
+ * - Anything older (or first ever): streak resets to 1.
+ */
+export async function updateStreak(userId: string): Promise<void> {
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
-  if (user && user.winCount >= 3) await awardBadgeIfMissing(userId, "TOP_CHEF");
+  if (!user) return;
+
+  const today = new Date().toISOString().slice(0, 10);
+  const last = user.lastSubmitDate;
+
+  let newStreak = user.streakDays;
+  if (!last) {
+    newStreak = 1;
+  } else if (last === today) {
+    return; // already submitted today; no streak change, no write
+  } else {
+    const lastMs = new Date(last + "T00:00:00Z").getTime();
+    const todayMs = new Date(today + "T00:00:00Z").getTime();
+    const diffDays = Math.round((todayMs - lastMs) / 86400000);
+    newStreak = diffDays === 1 ? newStreak + 1 : 1;
+  }
+
+  await db
+    .update(usersTable)
+    .set({ streakDays: newStreak, lastSubmitDate: today })
+    .where(eq(usersTable.id, userId));
 }
