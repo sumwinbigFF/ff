@@ -3,13 +3,23 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: FineFeud API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: source-links
+    description: Food hack source links
+  - name: challenges
+    description: Food challenges
+  - name: submissions
+    description: Challenge submissions (food plates)
+  - name: votes
+    description: Votes on submissions
+  - name: users
+    description: User session and stats
 paths:
   /healthz:
     get:
@@ -24,6 +34,253 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /users/me:
+    get:
+      operationId: getMe
+      tags: [users]
+      summary: Get current user session
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /users/leaderboard:
+    get:
+      operationId: getUserLeaderboard
+      tags: [users]
+      summary: Top users by points
+      responses:
+        "200":
+          description: Top users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserLeaderboardEntry"
+
+  /source-links:
+    get:
+      operationId: listSourceLinks
+      tags: [source-links]
+      summary: List all source links
+      responses:
+        "200":
+          description: List of source links
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SourceLink"
+    post:
+      operationId: createSourceLink
+      tags: [source-links]
+      summary: Create a source link and auto-generate a challenge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSourceLinkBody"
+      responses:
+        "201":
+          description: Created source link with challenge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourceLinkWithChallenge"
+        "400":
+          description: Invalid input
+
+  /source-links/{id}:
+    get:
+      operationId: getSourceLink
+      tags: [source-links]
+      summary: Get a source link by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Source link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourceLink"
+        "404":
+          description: Not found
+
+  /challenges:
+    get:
+      operationId: listChallenges
+      tags: [challenges]
+      summary: List all challenges
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [active, closed, all]
+      responses:
+        "200":
+          description: List of challenges
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChallengeWithStats"
+
+  /challenges/active:
+    get:
+      operationId: listActiveChallenges
+      tags: [challenges]
+      summary: List currently active challenges
+      responses:
+        "200":
+          description: Active challenges
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChallengeWithStats"
+
+  /challenges/daily-winners:
+    get:
+      operationId: getDailyWinners
+      tags: [challenges]
+      summary: Daily challenge winners
+      responses:
+        "200":
+          description: Daily winners
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DailyWinner"
+
+  /challenges/{id}:
+    get:
+      operationId: getChallenge
+      tags: [challenges]
+      summary: Get a challenge by ID with top submissions
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Challenge detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallengeDetail"
+        "404":
+          description: Not found
+
+  /challenges/{id}/leaderboard:
+    get:
+      operationId: getChallengeLeaderboard
+      tags: [challenges]
+      summary: Top 3 submissions for a challenge
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Leaderboard
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LeaderboardEntry"
+
+  /challenges/{challengeId}/submissions:
+    get:
+      operationId: listSubmissions
+      tags: [submissions]
+      summary: List submissions for a challenge
+      parameters:
+        - name: challengeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Submissions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SubmissionWithVotes"
+    post:
+      operationId: createSubmission
+      tags: [submissions]
+      summary: Submit a food plate to a challenge
+      parameters:
+        - name: challengeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSubmissionBody"
+      responses:
+        "201":
+          description: Created submission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmissionWithVotes"
+        "400":
+          description: Invalid input
+        "404":
+          description: Challenge not found
+
+  /submissions/{submissionId}/vote:
+    post:
+      operationId: toggleVote
+      tags: [votes]
+      summary: Toggle vote on a submission (upvote or remove vote)
+      parameters:
+        - name: submissionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Vote toggled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoteResult"
+        "404":
+          description: Submission not found
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +291,356 @@ components:
       required:
         - status
 
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        points:
+          type: integer
+        submissionCount:
+          type: integer
+        winCount:
+          type: integer
+        badges:
+          type: array
+          items:
+            $ref: "#/components/schemas/Badge"
+        streakDays:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - displayName
+        - points
+        - submissionCount
+        - winCount
+        - badges
+        - streakDays
+        - createdAt
+
+    Badge:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        earnedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - description
+        - earnedAt
+
+    UserLeaderboardEntry:
+      type: object
+      properties:
+        rank:
+          type: integer
+        userId:
+          type: string
+        displayName:
+          type: string
+        points:
+          type: integer
+        winCount:
+          type: integer
+        submissionCount:
+          type: integer
+      required:
+        - rank
+        - userId
+        - displayName
+        - points
+        - winCount
+        - submissionCount
+
+    SourceLink:
+      type: object
+      properties:
+        id:
+          type: integer
+        url:
+          type: string
+        platform:
+          type: string
+          enum: [tiktok, instagram, youtube, other]
+        title:
+          type: string
+        category:
+          type: string
+        thumbnailUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - url
+        - platform
+        - title
+        - category
+        - thumbnailUrl
+        - createdAt
+
+    CreateSourceLinkBody:
+      type: object
+      properties:
+        url:
+          type: string
+        title:
+          type: ["string", "null"]
+      required:
+        - url
+
+    SourceLinkWithChallenge:
+      type: object
+      properties:
+        sourceLink:
+          $ref: "#/components/schemas/SourceLink"
+        challenge:
+          $ref: "#/components/schemas/ChallengeWithStats"
+      required:
+        - sourceLink
+        - challenge
+
+    ChallengeWithStats:
+      type: object
+      properties:
+        id:
+          type: integer
+        sourceLinkId:
+          type: integer
+        title:
+          type: string
+        prompt:
+          type: string
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [active, closed]
+        sponsorName:
+          type: ["string", "null"]
+        sponsorUrl:
+          type: ["string", "null"]
+        submissionCount:
+          type: integer
+        voteCount:
+          type: integer
+        sourceLink:
+          $ref: "#/components/schemas/SourceLink"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - sourceLinkId
+        - title
+        - prompt
+        - startAt
+        - endAt
+        - status
+        - sponsorName
+        - sponsorUrl
+        - submissionCount
+        - voteCount
+        - sourceLink
+        - createdAt
+
+    ChallengeDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        sourceLinkId:
+          type: integer
+        title:
+          type: string
+        prompt:
+          type: string
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [active, closed]
+        sponsorName:
+          type: ["string", "null"]
+        sponsorUrl:
+          type: ["string", "null"]
+        submissionCount:
+          type: integer
+        voteCount:
+          type: integer
+        sourceLink:
+          $ref: "#/components/schemas/SourceLink"
+        submissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubmissionWithVotes"
+        leaderboard:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaderboardEntry"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - sourceLinkId
+        - title
+        - prompt
+        - startAt
+        - endAt
+        - status
+        - sponsorName
+        - sponsorUrl
+        - submissionCount
+        - voteCount
+        - sourceLink
+        - submissions
+        - leaderboard
+        - createdAt
+
+    SubmissionWithVotes:
+      type: object
+      properties:
+        id:
+          type: integer
+        challengeId:
+          type: integer
+        userId:
+          type: string
+        displayName:
+          type: string
+        mediaUrl:
+          type: string
+        caption:
+          type: string
+        cost:
+          type: ["number", "null"]
+        ingredients:
+          type: ["string", "null"]
+        pointsEarned:
+          type: integer
+        voteCount:
+          type: integer
+        hasVoted:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - challengeId
+        - userId
+        - displayName
+        - mediaUrl
+        - caption
+        - cost
+        - ingredients
+        - pointsEarned
+        - voteCount
+        - hasVoted
+        - createdAt
+
+    CreateSubmissionBody:
+      type: object
+      properties:
+        mediaUrl:
+          type: string
+        caption:
+          type: string
+        cost:
+          type: ["number", "null"]
+        ingredients:
+          type: ["string", "null"]
+      required:
+        - mediaUrl
+        - caption
+
+    LeaderboardEntry:
+      type: object
+      properties:
+        rank:
+          type: integer
+        submissionId:
+          type: integer
+        userId:
+          type: string
+        displayName:
+          type: string
+        mediaUrl:
+          type: string
+        caption:
+          type: string
+        voteCount:
+          type: integer
+      required:
+        - rank
+        - submissionId
+        - userId
+        - displayName
+        - mediaUrl
+        - caption
+        - voteCount
+
+    VoteResult:
+      type: object
+      properties:
+        voted:
+          type: boolean
+        voteCount:
+          type: integer
+      required:
+        - voted
+        - voteCount
+
+    DailyWinner:
+      type: object
+      properties:
+        challengeId:
+          type: integer
+        challengeTitle:
+          type: string
+        submissionId:
+          type: integer
+        userId:
+          type: string
+        displayName:
+          type: string
+        mediaUrl:
+          type: string
+        caption:
+          type: string
+        voteCount:
+          type: integer
+        date:
+          type: string
+      required:
+        - challengeId
+        - challengeTitle
+        - submissionId
+        - userId
+        - displayName
+        - mediaUrl
+        - caption
+        - voteCount
+        - date

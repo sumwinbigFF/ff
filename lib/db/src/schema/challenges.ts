@@ -1,0 +1,22 @@
+import { pgTable, text, serial, integer, timestamp } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod/v4";
+import { sourceLinksTable } from "./sourceLinks";
+
+export const challengesTable = pgTable("challenges", {
+  id: serial("id").primaryKey(),
+  sourceLinkId: integer("source_link_id").notNull().references(() => sourceLinksTable.id),
+  title: text("title").notNull(),
+  prompt: text("prompt").notNull(),
+  startAt: timestamp("start_at", { withTimezone: true }).notNull().defaultNow(),
+  endAt: timestamp("end_at", { withTimezone: true }).notNull(),
+  status: text("status").notNull().default("active"),
+  sponsorName: text("sponsor_name"),
+  sponsorUrl: text("sponsor_url"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+});
+
+export const insertChallengeSchema = createInsertSchema(challengesTable).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertChallenge = z.infer<typeof insertChallengeSchema>;
+export type Challenge = typeof challengesTable.$inferSelect;
