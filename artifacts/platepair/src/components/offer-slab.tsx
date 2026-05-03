@@ -4,6 +4,7 @@ import {
   useListOffers,
   useCreateOffer,
   useDeleteOffer,
+  useUpdateOffer,
   getListOffersQueryKey,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useClaimGate } from "@/components/claim-gate";
-import { ExternalLink, Trash2, Sparkles, Plus, Lock, Tag } from "lucide-react";
+import { ExternalLink, Trash2, Sparkles, Plus, Lock, Tag, Pencil } from "lucide-react";
 
 // PDF#3 §4 — "Offer Slab" CMS. Renders the public list of offers for a
 // given Architect (used both on their dashboard and on every Arena they
@@ -44,8 +45,19 @@ export function OfferSlab({
       },
     },
   });
+  // CTA Audit Pass 1: PATCH /offers/:id was previously orphaned — exposed
+  // server-side but with no matching button. Surfaced here as the per-row
+  // pencil edit, reusing the create form by switching it into edit mode.
+  const updateMut = useUpdateOffer({
+    mutation: {
+      onSuccess: () => {
+        qc.invalidateQueries({ queryKey: getListOffersQueryKey(architectUserId) });
+      },
+    },
+  });
 
   const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priceLabel, setPriceLabel] = useState("");
@@ -53,11 +65,22 @@ export function OfferSlab({
   const [kind, setKind] = useState<"digital" | "session">("digital");
 
   function reset() {
+    setEditingId(null);
     setTitle("");
     setDescription("");
     setPriceLabel("");
     setActionUrl("");
     setKind("digital");
+  }
+
+  function startEdit(o: (typeof offers)[number]) {
+    setEditingId(o.id);
+    setTitle(o.title);
+    setDescription(o.description ?? "");
+    setPriceLabel(o.priceLabel ?? "");
+    setActionUrl(o.actionUrl);
+    setKind(o.kind === "session" ? "session" : "digital");
+    setOpen(true);
   }
 
   function submit(e: React.FormEvent) {
@@ -67,22 +90,30 @@ export function OfferSlab({
       return;
     }
     requireClaim(async () => {
+      const payload = {
+        title: title.trim(),
+        description: description.trim() || undefined,
+        priceLabel: priceLabel.trim() || undefined,
+        actionUrl: actionUrl.trim(),
+        kind,
+      };
       try {
-        await createMut.mutateAsync({
-          data: {
-            title: title.trim(),
-            description: description.trim() || undefined,
-            priceLabel: priceLabel.trim() || undefined,
-            actionUrl: actionUrl.trim(),
-            kind,
-          },
-        });
+        if (editingId !== null) {
+          await updateMut.mutateAsync({ id: editingId, data: payload });
+          toast({ title: "Offer updated" });
+        } else {
+          await createMut.mutateAsync({ data: payload });
+          toast({ title: "Offer added", description: "It's live on every Arena you've founded." });
+        }
         reset();
         setOpen(false);
-        toast({ title: "Offer added", description: "It's live on every Arena you've founded." });
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : "Could not add offer";
-        toast({ title: "Couldn't add offer", description: msg, variant: "destructive" });
+        const msg = err instanceof Error ? err.message : "Could not save offer";
+        toast({
+          title: editingId !== null ? "Couldn't update offer" : "Couldn't add offer",
+          description: msg,
+          variant: "destructive",
+        });
       }
     });
   }
@@ -118,7 +149,15 @@ export function OfferSlab({
             type="button"
             size="sm"
             variant="outline"
-            onClick={() => setOpen((o) => !o)}
+            onClick={() => {
+              if (open) {
+                reset();
+                setOpen(false);
+              } else {
+                reset();
+                setOpen(true);
+              }
+            }}
             data-testid="button-toggle-offer-form"
             className="rounded-xl gap-1.5"
           >
@@ -189,10 +228,10 @@ export function OfferSlab({
             <Button
               type="submit"
               size="sm"
-              disabled={createMut.isPending}
+              disabled={createMut.isPending || updateMut.isPending}
               data-testid="button-submit-offer"
             >
-              Publish
+              {editingId !== null ? "Save changes" : "Publish"}
             </Button>
           </div>
         </form>
@@ -235,16 +274,30 @@ export function OfferSlab({
                   Open <ExternalLink className="w-3 h-3" />
                 </a>
                 {editable && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => deleteMut.mutate({ id: o.id })}
-                    className="h-6 px-1.5 text-muted-foreground hover:text-destructive"
-                    data-testid={`button-delete-offer-${o.id}`}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </Button>
+                  <div className="flex items-center gap-0.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => startEdit(o)}
+                      className="h-6 px-1.5 text-muted-foreground hover:text-primary"
+                      data-testid={`button-edit-offer-${o.id}`}
+                      aria-label="Edit offer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => deleteMut.mutate({ id: o.id })}
+                      className="h-6 px-1.5 text-muted-foreground hover:text-destructive"
+                      data-testid={`button-delete-offer-${o.id}`}
+                      aria-label="Delete offer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
                 )}
               </div>
             </li>
