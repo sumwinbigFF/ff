@@ -108,17 +108,20 @@ export async function recordReferral(
 
   const updates: Record<string, unknown> = { referralCount };
   if (proGranted) {
-    // Extend pro_until from the later of (now, current pro_until) so a
-    // user already mid-Pro doesn't lose tail-end days.
-    updates.proUntil = sql`GREATEST(COALESCE(${usersTable.proUntil}, NOW()), NOW()) + INTERVAL '30 days'`;
+    // PDF#6 — Tier 1 referral reward is an Elite window, not Vibe+. We
+    // write eliteUntil (NOT proUntil) so isElite() picks it up; otherwise
+    // referred users would lose Top-100 + 5x vote-weight when the new
+    // entitlement model rolled out. Extend from the later of (now, current
+    // elite_until) so users already mid-Elite don't lose tail-end days.
+    updates.eliteUntil = sql`GREATEST(COALESCE(${usersTable.eliteUntil}, NOW()), NOW()) + INTERVAL '30 days'`;
   }
   if (creditGranted) {
     updates.proCreditsCents = sql`${usersTable.proCreditsCents} + 500`;
   }
   if (masterUnlocked) {
     updates.masterArchitect = true;
-    // Hosted-Menu unlock comes with 60 bonus Pro days.
-    updates.proUntil = sql`GREATEST(COALESCE(${usersTable.proUntil}, NOW()), NOW()) + INTERVAL '60 days'`;
+    // Hosted-Menu unlock comes with 60 bonus Elite days.
+    updates.eliteUntil = sql`GREATEST(COALESCE(${usersTable.eliteUntil}, NOW()), NOW()) + INTERVAL '60 days'`;
   }
 
   await tx

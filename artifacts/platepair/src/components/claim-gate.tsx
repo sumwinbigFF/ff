@@ -93,42 +93,41 @@ export function ClaimGateProvider({ children }: { children: ReactNode }) {
 
   async function continueWithGoogle() {
     if (!signIn) return;
-    setOauthBusy(true);
-    // Open a popup for OAuth so the host page (and our pending-action
-    // closure in pendingRef) survives — a top-level redirect would
-    // tear down the React tree and lose the queued action.
+    // Popup-only: a top-level redirect would tear down the React tree and
+    // lose the queued action in pendingRef, breaking the "sign in then
+    // auto-complete your Vote/Submit" promise. If the popup is blocked we
+    // tell the user — Continue with Email opens an in-page Clerk modal
+    // and is always safe.
     const popup = window.open(
       "about:blank",
       "ff-google-auth",
       "width=520,height=640,menubar=no,toolbar=no,location=no",
     );
+    if (!popup || popup.closed) {
+      toast({
+        title: "Allow popups for Google sign-in",
+        description: "Your browser blocked the Google window. Use Continue with Email, or enable popups for this site and try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setOauthBusy(true);
     try {
       await signIn.sso({
         strategy: "oauth_google",
-        popup: popup ?? undefined,
+        popup,
         redirectUrl: `${basePath || ""}/sso-callback`,
         redirectCallbackUrl: window.location.href,
       });
-      // Popup-mode resolves on success; useUser will flip → useEffect above
-      // fires claim + replays pendingRef.
+      // Popup-mode resolves on success; useUser flips → the claim+replay
+      // useEffect above fires automatically.
     } catch {
-      // Popup blocked or user closed it. Fall back to a top-level redirect
-      // — the queued action is lost in this path, but the user is signed in
-      // when they return and can retry.
-      try { popup?.close(); } catch { /* noop */ }
-      try {
-        await signIn.sso({
-          strategy: "oauth_google",
-          redirectUrl: `${basePath || ""}/sso-callback`,
-          redirectCallbackUrl: window.location.href,
-        });
-      } catch {
-        toast({
-          title: "Google sign-in failed",
-          description: "Try Continue with Email instead.",
-          variant: "destructive",
-        });
-      }
+      try { popup.close(); } catch { /* noop */ }
+      toast({
+        title: "Google sign-in failed",
+        description: "Try Continue with Email instead.",
+        variant: "destructive",
+      });
     } finally {
       setOauthBusy(false);
     }

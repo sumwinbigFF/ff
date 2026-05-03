@@ -79,7 +79,7 @@ router.get("/users/leaderboard", async (req, res): Promise<void> => {
   // UX hint, not a security boundary — the API can never expose ranks
   // 4-100 to free users.
   const [me] = await db
-    .select({ proArchitect: usersTable.proArchitect, proUntil: usersTable.proUntil, eliteUntil: usersTable.eliteUntil })
+    .select({ proArchitect: usersTable.proArchitect, proUntil: usersTable.proUntil, eliteUntil: usersTable.eliteUntil, masterArchitect: usersTable.masterArchitect })
     .from(usersTable)
     .where(eq(usersTable.id, req.userId))
     .limit(1);

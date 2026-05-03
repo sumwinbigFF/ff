@@ -61,7 +61,7 @@ router.post("/submissions/:submissionId/vote", async (req, res): Promise<void> =
   // (1 free, 5 Elite) is stamped into the vote row and used for the
   // author's point payout in the same atomic step.
   const [voter] = await db
-    .select({ proArchitect: usersTable.proArchitect, proUntil: usersTable.proUntil, eliteUntil: usersTable.eliteUntil })
+    .select({ proArchitect: usersTable.proArchitect, proUntil: usersTable.proUntil, eliteUntil: usersTable.eliteUntil, masterArchitect: usersTable.masterArchitect })
     .from(usersTable)
     .where(eq(usersTable.id, req.userId))
     .limit(1);

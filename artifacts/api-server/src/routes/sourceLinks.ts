@@ -98,6 +98,7 @@ router.post("/source-links", async (req, res): Promise<void> => {
       .select({
         proArchitect: usersTable.proArchitect,
         proUntil: usersTable.proUntil, eliteUntil: usersTable.eliteUntil,
+        masterArchitect: usersTable.masterArchitect,
       })
       .from(usersTable)
       .where(eq(usersTable.id, req.userId))

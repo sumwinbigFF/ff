@@ -99,7 +99,7 @@ router.post("/challenges/:id/vibe-plan", async (req, res): Promise<void> => {
   }
 
   const [me] = await db
-    .select({ proArchitect: usersTable.proArchitect, proUntil: usersTable.proUntil, eliteUntil: usersTable.eliteUntil })
+    .select({ proArchitect: usersTable.proArchitect, proUntil: usersTable.proUntil, eliteUntil: usersTable.eliteUntil, masterArchitect: usersTable.masterArchitect })
     .from(usersTable)
     .where(eq(usersTable.id, req.userId))
     .limit(1);
@@ -212,7 +212,7 @@ router.post("/vibe-plans/:id/complete", async (req, res): Promise<void> => {
   }
 
   const [me] = await db
-    .select({ proArchitect: usersTable.proArchitect, proUntil: usersTable.proUntil, eliteUntil: usersTable.eliteUntil })
+    .select({ proArchitect: usersTable.proArchitect, proUntil: usersTable.proUntil, eliteUntil: usersTable.eliteUntil, masterArchitect: usersTable.masterArchitect })
     .from(usersTable)
     .where(eq(usersTable.id, req.userId))
     .limit(1);

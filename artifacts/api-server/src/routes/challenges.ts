@@ -82,7 +82,7 @@ router.get("/challenges/daily-winners", async (req, res): Promise<void> => {
   // Elite" tease without the server leaking the gated rows.
   const FREE_LIMIT = 3;
   const [me] = await db
-    .select({ proArchitect: usersTable.proArchitect, proUntil: usersTable.proUntil, eliteUntil: usersTable.eliteUntil })
+    .select({ proArchitect: usersTable.proArchitect, proUntil: usersTable.proUntil, eliteUntil: usersTable.eliteUntil, masterArchitect: usersTable.masterArchitect })
     .from(usersTable)
     .where(eq(usersTable.id, req.userId))
     .limit(1);

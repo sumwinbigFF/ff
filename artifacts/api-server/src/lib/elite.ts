@@ -1,19 +1,23 @@
 import { db, usersTable, challengesTable } from "@workspace/db";
 import { eq, and, sql } from "drizzle-orm";
 
-export type EliteUser = Pick<typeof usersTable.$inferSelect, "proArchitect" | "proUntil" | "eliteUntil">;
+export type EliteUser = Pick<
+  typeof usersTable.$inferSelect,
+  "proArchitect" | "proUntil" | "eliteUntil" | "masterArchitect"
+>;
 
 // PDF#6 — Elite is granted by ANY of:
-//   • masterArchitect — Tier 3 referral reward (permanent)
-//     [tracked elsewhere, not in this Pick — that's intentional, the legacy
-//      proArchitect=true rows from referrals already cover it]
-//   • proArchitect=true — legacy permanent flag (referrals)
-//   • eliteUntil > now — Eclair pack ($10 / +30d full Elite)
+//   • masterArchitect — Tier 3 referral reward (permanent, Hosted-Menu unlock)
+//   • proArchitect=true — legacy permanent flag (older referral grants)
+//   • eliteUntil > now — Eclair pack ($10 / +30d full Elite) AND Tier 1
+//     referral reward (the +30d window now writes eliteUntil so referred
+//     users keep their Top-100 / 5x vote-weight access).
 // The Bagel pack ($5 / +30d Vibe+) bumps proUntil only and does NOT confer
-// Elite here — that surface is for the Vibe planner.
+// Elite here — that surface is for the Vibe planner (isVibePlus below).
 export function isElite(u: EliteUser | null | undefined, now: Date = new Date()): boolean {
   if (!u) return false;
   if (u.proArchitect) return true;
+  if (u.masterArchitect) return true;
   if (u.eliteUntil && new Date(u.eliteUntil).getTime() > now.getTime()) return true;
   return false;
 }
