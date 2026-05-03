@@ -9,7 +9,8 @@ import { recordReferral } from "../lib/referrals";
 
 const router: IRouter = Router();
 
-router.post("/invites/:token/accept", async (req, res): Promise<void> => {
+import { requireClaimed } from "../middlewares/requireClaimed";
+router.post("/invites/:token/accept", requireClaimed, async (req, res): Promise<void> => {
   const token = req.params.token;
   if (!token || typeof token !== "string" || token.length > 200) {
     res.status(400).json({ error: "Invalid invite token" });

@@ -72,7 +72,8 @@ async function shapePlan(
   });
 }
 
-router.post("/challenges/:id/vibe-plan", async (req, res): Promise<void> => {
+import { requireClaimed } from "../middlewares/requireClaimed";
+router.post("/challenges/:id/vibe-plan", requireClaimed, async (req, res): Promise<void> => {
   const params = UpsertVibePlanParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -191,7 +192,7 @@ router.get("/me/vibe-plans", async (req, res): Promise<void> => {
   }));
 });
 
-router.post("/vibe-plans/:id/complete", async (req, res): Promise<void> => {
+router.post("/vibe-plans/:id/complete", requireClaimed, async (req, res): Promise<void> => {
   const params = CompleteVibePlanParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

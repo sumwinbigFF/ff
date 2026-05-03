@@ -33,7 +33,8 @@ router.get("/challenges/:challengeId/submissions", async (req, res): Promise<voi
   res.json(ListSubmissionsResponse.parse(data));
 });
 
-router.post("/challenges/:challengeId/submissions", async (req, res): Promise<void> => {
+import { requireClaimed } from "../middlewares/requireClaimed";
+router.post("/challenges/:challengeId/submissions", requireClaimed, async (req, res): Promise<void> => {
   const params = CreateSubmissionParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

@@ -54,7 +54,8 @@ router.get("/challenges/:id/survey", async (req, res): Promise<void> => {
   res.json(GetArenaSurveyResponse.parse({ submitted: !!existing }));
 });
 
-router.post("/challenges/:id/survey", async (req, res): Promise<void> => {
+import { requireClaimed } from "../middlewares/requireClaimed";
+router.post("/challenges/:id/survey", requireClaimed, async (req, res): Promise<void> => {
   const params = SubmitArenaSurveyParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

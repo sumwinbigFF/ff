@@ -34,7 +34,8 @@ router.get("/architects/:userId/offers", async (req, res): Promise<void> => {
   res.json(ListOffersResponse.parse(rows));
 });
 
-router.post("/offers", async (req, res): Promise<void> => {
+import { requireClaimed } from "../middlewares/requireClaimed";
+router.post("/offers", requireClaimed, async (req, res): Promise<void> => {
   const body = CreateOfferBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: body.error.message });
@@ -121,7 +122,7 @@ router.patch("/offers/:id", async (req, res): Promise<void> => {
   res.json(updated);
 });
 
-router.delete("/offers/:id", async (req, res): Promise<void> => {
+router.delete("/offers/:id", requireClaimed, async (req, res): Promise<void> => {
   const params = DeleteOfferParams.safeParse({ id: Number(req.params.id) });
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

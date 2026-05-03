@@ -8,7 +8,8 @@ import { voteWeightFor } from "../lib/elite";
 
 const router: IRouter = Router();
 
-router.post("/submissions/:submissionId/vote", async (req, res): Promise<void> => {
+import { requireClaimed } from "../middlewares/requireClaimed";
+router.post("/submissions/:submissionId/vote", requireClaimed, async (req, res): Promise<void> => {
   const params = ToggleVoteParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

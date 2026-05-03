@@ -157,7 +157,8 @@ router.get("/challenges/:id/blurbs", async (req, res): Promise<void> => {
   res.json(data);
 });
 
-router.post("/challenges/:id/blurbs", async (req, res): Promise<void> => {
+import { requireClaimed } from "../middlewares/requireClaimed";
+router.post("/challenges/:id/blurbs", requireClaimed, async (req, res): Promise<void> => {
   const params = CreateBlurbParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -222,7 +223,7 @@ async function recountBlurb(tx: Parameters<Parameters<typeof db.transaction>[0]>
   `);
 }
 
-router.post("/blurbs/:id/vote", async (req, res): Promise<void> => {
+router.post("/blurbs/:id/vote", requireClaimed, async (req, res): Promise<void> => {
   const params = VoteBlurbParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -270,7 +271,7 @@ router.post("/blurbs/:id/vote", async (req, res): Promise<void> => {
   res.json(BlurbResponse.parse(payload));
 });
 
-router.delete("/blurbs/:id/vote", async (req, res): Promise<void> => {
+router.delete("/blurbs/:id/vote", requireClaimed, async (req, res): Promise<void> => {
   const params = UnvoteBlurbParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

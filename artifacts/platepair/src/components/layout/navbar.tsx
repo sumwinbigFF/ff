@@ -1,6 +1,6 @@
 import { Link, useLocation } from "wouter";
 import {
-  Salad, Trophy, Award, Menu, Sparkles, Crown, LayoutDashboard, Flame, Globe,
+  Salad, Trophy, Award, Sparkles, Crown, LayoutDashboard, Flame, Globe,
   CalendarClock, LogIn, LogOut,
 } from "lucide-react";
 import { useClerk, useUser } from "@clerk/react";
@@ -110,9 +110,6 @@ export function Navbar() {
               ))}
             </PopoverContent>
           </Popover>
-          <Button variant="ghost" size="icon" className="md:hidden">
-            <Menu className="w-5 h-5" />
-          </Button>
           {isSignedIn === false && (
             <Link href="/sign-in">
               <Button variant="outline" size="sm" className="rounded-xl gap-1.5" data-testid="nav-sign-in">
