@@ -3,6 +3,8 @@ import { db, challengesTable, sourceLinksTable, usersTable, submissionsTable, vo
 import { eq, or, desc, sql, and, gte } from "drizzle-orm";
 import { lifecycleDates, computePhase } from "../lib/lifecycle";
 import { requireClaimed } from "../middlewares/requireClaimed";
+import { UpdateMyProfileBody, SetReadyToFightBody } from "@workspace/api-zod";
+import { moderateText } from "../lib/moderation";
 import {
   isElite,
   getWeeklyArenasFounded,
@@ -239,6 +241,87 @@ router.get("/me/activity", async (req, res): Promise<void> => {
     winCount: me?.winCount ?? 0,
     currentStreak: me?.streakDays ?? 0,
   });
+});
+
+/**
+ * Participant Registration §1 — minimalist profile editor. Lets a claimed
+ * user set their displayName, bio, and food interests in one PATCH. All
+ * fields are optional so the onboarding modal can submit a partial payload
+ * (e.g. just bio + interests) without clobbering displayName.
+ */
+router.patch("/me/profile", requireClaimed, async (req, res): Promise<void> => {
+  const parsed = UpdateMyProfileBody.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const updates: Record<string, unknown> = {};
+  if (parsed.data.displayName !== undefined) {
+    const name = parsed.data.displayName.trim();
+    if (name.length < 2) {
+      res.status(400).json({ error: "Display name must be at least 2 characters." });
+      return;
+    }
+    const mod = await moderateText(name, "displayName");
+    if (!mod.ok) {
+      res.status(400).json({ error: `Name blocked by moderation: ${mod.reason}` });
+      return;
+    }
+    updates.displayName = name;
+  }
+  if (parsed.data.bio !== undefined) {
+    const bio = parsed.data.bio.trim();
+    if (bio.length > 0) {
+      const mod = await moderateText(bio, "blurb");
+      if (!mod.ok) {
+        res.status(400).json({ error: `Bio blocked by moderation: ${mod.reason}` });
+        return;
+      }
+    }
+    updates.bio = bio;
+  }
+  if (parsed.data.foodInterests !== undefined) {
+    const tags = Array.from(
+      new Set(
+        parsed.data.foodInterests
+          .map((t) => t.trim())
+          .filter((t) => t.length > 0 && t.length <= 40),
+      ),
+    ).slice(0, 12);
+    updates.foodInterests = tags;
+  }
+  if (Object.keys(updates).length > 0) {
+    await db.update(usersTable).set(updates).where(eq(usersTable.id, req.userId));
+  }
+  // Return the full User payload (same shape as GET /users/me) so the
+  // generated client type stays accurate and React-Query caches stay
+  // coherent without a follow-up refetch.
+  const { buildMePayload } = await import("./users");
+  const payload = await buildMePayload(req.userId);
+  if (!payload) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+  res.json(payload);
+});
+
+/**
+ * Participant Registration §3 — flips the caller between observer (pending)
+ * and full participant (active). Active is required to found or join an
+ * Arena; pending users can still vote and browse.
+ */
+router.post("/me/ready-to-fight", requireClaimed, async (req, res): Promise<void> => {
+  const parsed = SetReadyToFightBody.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const next = parsed.data.ready ? "active" : "pending";
+  await db
+    .update(usersTable)
+    .set({ participantStatus: next })
+    .where(eq(usersTable.id, req.userId));
+  res.json({ participantStatus: next });
 });
 
 export default router;

@@ -10,6 +10,10 @@ import { recordReferral } from "../lib/referrals";
 const router: IRouter = Router();
 
 import { requireClaimed } from "../middlewares/requireClaimed";
+import { requireActive } from "../middlewares/requireActive";
+// Note: only the *slot-claim* path (requestedRole !== null) is gated below;
+// observers can still hit this endpoint with no role to receive the invite
+// cookie + read access on private arenas.
 router.post("/invites/:token/accept", requireClaimed, async (req, res): Promise<void> => {
   const token = req.params.token;
   if (!token || typeof token !== "string" || token.length > 200) {
@@ -70,6 +74,17 @@ router.post("/invites/:token/accept", requireClaimed, async (req, res): Promise<
 
     // Only attempt to claim a slot if the requester explicitly asked for one
     // AND isn't already on this team (a founder can't double-book as judge).
+    // Participant gate: pending users can still observe but can't fill a slot.
+    if (requestedRole && !role) {
+      const [me] = await tx
+        .select({ status: usersTable.participantStatus })
+        .from(usersTable)
+        .where(eq(usersTable.id, req.userId))
+        .limit(1);
+      if (me?.status !== "active") {
+        return { kind: "pending" as const };
+      }
+    }
     if (requestedRole && !role) {
       if (requestedRole === "partner" && !challenge.partner_id) {
         await tx.update(challengesTable)
@@ -153,6 +168,13 @@ router.post("/invites/:token/accept", requireClaimed, async (req, res): Promise<
 
   if (result.kind === "notFound") {
     res.status(404).json({ error: "Invite not found or expired" });
+    return;
+  }
+  if (result.kind === "pending") {
+    res.status(403).json({
+      error: "Toggle 'Ready to Fight' on your dashboard to join a battle.",
+      code: "participant_pending",
+    });
     return;
   }
 

@@ -90,6 +90,27 @@ export const GetMeResponse = zod.object({
     .describe(
       'PDF#5 §2 — \"Win\" mechanic. Elite users earn one ticket per completed Vibe-Check cook plan, redeemable in the weekly draw.\n',
     ),
+  bio: zod
+    .string()
+    .describe("User-curated short bio (Participant Registration §1)."),
+  foodInterests: zod
+    .array(zod.string())
+    .describe(
+      'User-curated list of food interest tags (e.g. [\"BBQ\",\"Vegan\"]).',
+    ),
+  participantStatus: zod
+    .enum(["pending", "active"])
+    .describe(
+      "Participant Registration §3 — Pending = observer (browse + vote only). Active = full participant (can initiate or join battles).\n",
+    ),
+  currentBattleCount: zod
+    .number()
+    .describe("Battles the user is currently a participant in (any role)."),
+  needsOnboarding: zod
+    .boolean()
+    .describe(
+      "True for claimed users who have not yet completed the onboarding modal (no bio set, no interests, no explicit status choice).\n",
+    ),
   createdAt: zod.coerce.date(),
 });
 
@@ -109,6 +130,8 @@ export const GetUserProfileResponse = zod
     submissionCount: zod.number(),
     streakDays: zod.number(),
     referralCount: zod.number(),
+    bio: zod.string(),
+    foodInterests: zod.array(zod.string()),
     badges: zod.array(
       zod.object({
         id: zod.string(),
@@ -148,6 +171,142 @@ export const GetMyActivityResponse = zod
     currentStreak: zod.number(),
   })
   .describe("Activity counters used by the dashboard headline row.");
+
+/**
+ * @summary Update the caller's bio, displayName, and food interests
+ */
+export const updateMyProfileBodyDisplayNameMin = 2;
+export const updateMyProfileBodyDisplayNameMax = 40;
+
+export const updateMyProfileBodyBioMax = 500;
+
+export const updateMyProfileBodyFoodInterestsItemMax = 40;
+
+export const updateMyProfileBodyFoodInterestsMax = 12;
+
+export const UpdateMyProfileBody = zod
+  .object({
+    displayName: zod
+      .string()
+      .min(updateMyProfileBodyDisplayNameMin)
+      .max(updateMyProfileBodyDisplayNameMax)
+      .optional(),
+    bio: zod.string().max(updateMyProfileBodyBioMax).optional(),
+    foodInterests: zod
+      .array(zod.string().max(updateMyProfileBodyFoodInterestsItemMax))
+      .max(updateMyProfileBodyFoodInterestsMax)
+      .optional(),
+  })
+  .describe("Participant Registration §1 — minimalist profile update.");
+
+export const UpdateMyProfileResponse = zod.object({
+  id: zod.string(),
+  displayName: zod.string(),
+  points: zod.number(),
+  submissionCount: zod.number(),
+  winCount: zod.number(),
+  badges: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.string(),
+      description: zod.string(),
+      earnedAt: zod.coerce.date(),
+    }),
+  ),
+  streakDays: zod.number(),
+  proArchitect: zod
+    .boolean()
+    .describe(
+      "True once the user has founded an Arena that completed Tri-Role activation.",
+    ),
+  foundedClosedCount: zod
+    .number()
+    .describe(
+      'Number of Arenas this user founded that have already closed. Drives the \"Start your 2nd Arena\" CTA (>=1) and Pro upsells (>=2).\n',
+    ),
+  proUntil: zod.coerce
+    .date()
+    .nullable()
+    .describe("Free FineFeud Pro access expiry (Tier 1+ reward)."),
+  proCreditsCents: zod
+    .number()
+    .describe("Accumulated $-credits in cents (Tier 2 reward, $5 each)."),
+  masterArchitect: zod
+    .boolean()
+    .describe(
+      "True once the user has crossed Tier 3 (5+ referrals) — unlocks Offer Slab.",
+    ),
+  referralCount: zod
+    .number()
+    .describe("Total converted referrals attributed to this user."),
+  nextTier: zod
+    .union([
+      zod.literal("pro_month"),
+      zod.literal("credit_5"),
+      zod.literal("master_architect"),
+      zod.literal(null),
+    ])
+    .nullable()
+    .describe("The tier the user is climbing toward, or null if at top."),
+  nextTierRemaining: zod
+    .number()
+    .describe("How many more referrals to unlock the next tier (0 if at top)."),
+  isElite: zod
+    .boolean()
+    .describe(
+      "PDF#4 §4 — FineFeud Elite tier. True when proArchitect, eliteUntil > now, or masterArchitect. Unlocks 5x voting power, unlimited weekly battles, Top-100 leaderboard visibility, and Pro prep details on every Arena.\n",
+    ),
+  isVibePlus: zod
+    .boolean()
+    .describe(
+      "PDF#6 — Vibe+ surface (Bagel pack OR full Elite). True when isElite OR proUntil > now. Gates the planner's Pro Vibe coaching tiles.\n",
+    ),
+  weeklyArenasFounded: zod
+    .number()
+    .describe(
+      "Arenas this user has founded in the last 7 days. Used to enforce the free-tier weekly cap (1\/week unless Elite).\n",
+    ),
+  fineFeudTickets: zod
+    .number()
+    .describe(
+      'PDF#5 §2 — \"Win\" mechanic. Elite users earn one ticket per completed Vibe-Check cook plan, redeemable in the weekly draw.\n',
+    ),
+  bio: zod
+    .string()
+    .describe("User-curated short bio (Participant Registration §1)."),
+  foodInterests: zod
+    .array(zod.string())
+    .describe(
+      'User-curated list of food interest tags (e.g. [\"BBQ\",\"Vegan\"]).',
+    ),
+  participantStatus: zod
+    .enum(["pending", "active"])
+    .describe(
+      "Participant Registration §3 — Pending = observer (browse + vote only). Active = full participant (can initiate or join battles).\n",
+    ),
+  currentBattleCount: zod
+    .number()
+    .describe("Battles the user is currently a participant in (any role)."),
+  needsOnboarding: zod
+    .boolean()
+    .describe(
+      "True for claimed users who have not yet completed the onboarding modal (no bio set, no interests, no explicit status choice).\n",
+    ),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Toggle participantStatus between pending and active
+ */
+export const SetReadyToFightBody = zod.object({
+  ready: zod
+    .boolean()
+    .describe("True flips status to 'active'; false to 'pending' (observer)."),
+});
+
+export const SetReadyToFightResponse = zod.object({
+  participantStatus: zod.enum(["pending", "active"]),
+});
 
 /**
  * @summary List upcoming outings

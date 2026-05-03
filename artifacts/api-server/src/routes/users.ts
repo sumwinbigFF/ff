@@ -1,76 +1,90 @@
 import { Router, type IRouter } from "express";
 import { db, usersTable, userBadgesTable, challengesTable, submissionsTable, votesTable } from "@workspace/db";
-import { eq, inArray, desc, and, sql } from "drizzle-orm";
+import { eq, inArray, desc, and, or, sql } from "drizzle-orm";
 import { GetMeResponse, GetUserLeaderboardResponse } from "@workspace/api-zod";
 import { isVibePlus, getWeeklyArenasFounded, isElite } from "../lib/elite";
 
 const router: IRouter = Router();
 
-router.get("/users/me", async (req, res): Promise<void> => {
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.userId)).limit(1);
-  if (!user) {
-    res.status(404).json({ error: "User not found" });
-    return;
-  }
+// Shared payload builder so PATCH /me/profile and GET /users/me return the
+// exact same User shape (matches the generated OpenAPI client type).
+export async function buildMePayload(userId: string) {
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (!user) return null;
   const badges = await db
     .select()
     .from(userBadgesTable)
-    .where(eq(userBadgesTable.userId, req.userId))
+    .where(eq(userBadgesTable.userId, userId))
     .orderBy(desc(userBadgesTable.earnedAt));
-
-  // PDF#2 spec §3: "Architect Streak" — surface "Start your 2nd Arena" once
-  // the user has at least one closed founded arena. Counted server-side so
-  // the client never has to fetch the full list just to render the CTA.
   const [{ count: foundedClosedCount }] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(challengesTable)
     .where(and(
-      eq(challengesTable.founderId, req.userId),
+      eq(challengesTable.founderId, userId),
       eq(challengesTable.status, "closed"),
     ));
-
-  // PDF#3 §3: feed the Smart-Reward CTA on the home tile + nav. We
-  // compute next-tier remaining inline so the home page doesn't need a
-  // second round-trip just to know if you're "1 rival away from a reward".
   const { nextTierGap } = await import("../lib/referrals");
   const tier = nextTierGap(user.referralCount);
-
-  // PDF#4 §4 — Elite + weekly cap surface. Compute server-side so the UI
-  // never has to know the policy: it just renders the badge or the
-  // upgrade prompt off these flags.
   const eliteFlag = isElite(user);
   const vibePlusFlag = isVibePlus(user);
   const weeklyArenasFounded = await getWeeklyArenasFounded(user.id);
+  const [{ count: currentBattleCount }] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(challengesTable)
+    .where(and(
+      eq(challengesTable.status, "active"),
+      or(
+        eq(challengesTable.founderId, user.id),
+        eq(challengesTable.partnerId, user.id),
+        eq(challengesTable.judgeId, user.id),
+        eq(challengesTable.judgeBId, user.id),
+      ),
+    ));
+  const needsOnboarding =
+    !!user.claimedAt &&
+    (user.bio?.trim() ?? "") === "" &&
+    (user.foodInterests?.length ?? 0) === 0;
+  return GetMeResponse.parse({
+    id: user.id,
+    displayName: user.displayName,
+    points: user.points,
+    submissionCount: user.submissionCount,
+    winCount: user.winCount,
+    streakDays: user.streakDays,
+    proArchitect: user.proArchitect,
+    foundedClosedCount: Number(foundedClosedCount) || 0,
+    proUntil: user.proUntil,
+    proCreditsCents: user.proCreditsCents,
+    masterArchitect: user.masterArchitect,
+    referralCount: user.referralCount,
+    nextTier: tier.nextTier,
+    nextTierRemaining: tier.remaining,
+    isElite: eliteFlag,
+    isVibePlus: vibePlusFlag,
+    weeklyArenasFounded,
+    fineFeudTickets: user.fineFeudTickets,
+    bio: user.bio ?? "",
+    foodInterests: user.foodInterests ?? [],
+    participantStatus: user.participantStatus,
+    currentBattleCount: Number(currentBattleCount) || 0,
+    needsOnboarding,
+    badges: badges.map((b) => ({
+      id: b.badgeId,
+      name: b.badgeName,
+      description: b.badgeDescription,
+      earnedAt: b.earnedAt,
+    })),
+    createdAt: user.createdAt,
+  });
+}
 
-  res.json(
-    GetMeResponse.parse({
-      id: user.id,
-      displayName: user.displayName,
-      points: user.points,
-      submissionCount: user.submissionCount,
-      winCount: user.winCount,
-      streakDays: user.streakDays,
-      proArchitect: user.proArchitect,
-      foundedClosedCount: Number(foundedClosedCount) || 0,
-      proUntil: user.proUntil,
-      proCreditsCents: user.proCreditsCents,
-      masterArchitect: user.masterArchitect,
-      referralCount: user.referralCount,
-      nextTier: tier.nextTier,
-      nextTierRemaining: tier.remaining,
-      isElite: eliteFlag,
-      isVibePlus: vibePlusFlag,
-      weeklyArenasFounded,
-      fineFeudTickets: user.fineFeudTickets,
-      badges: badges.map((b) => ({
-        id: b.badgeId,
-        name: b.badgeName,
-        description: b.badgeDescription,
-        earnedAt: b.earnedAt,
-      })),
-      createdAt: user.createdAt,
-    }),
-  );
+router.get("/users/me", async (req, res): Promise<void> => {
+  const payload = await buildMePayload(req.userId);
+  if (!payload) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+  res.json(payload);
 });
 
 router.get("/users/leaderboard", async (req, res): Promise<void> => {
@@ -173,6 +187,8 @@ router.get("/users/:id", async (req, res): Promise<void> => {
     submissionCount: user.submissionCount,
     streakDays: user.streakDays,
     referralCount: user.referralCount,
+    bio: user.bio ?? "",
+    foodInterests: user.foodInterests ?? [],
     badges: badges.map((b) => ({
       id: b.badgeId,
       name: b.badgeName,

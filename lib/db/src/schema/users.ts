@@ -1,4 +1,5 @@
 import { pgTable, text, integer, timestamp, boolean } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -36,6 +37,21 @@ export const usersTable = pgTable("users", {
   // Clerk-authenticated requests resolve back to the same row.
   clerkUserId: text("clerk_user_id").unique(),
   claimedAt: timestamp("claimed_at", { withTimezone: true }),
+  // Participant Registration spec — minimalist user-curated profile.
+  // Bio + foodInterests are public (returned by /api/users/:id) and
+  // optional. Default empty so existing rows stay valid.
+  bio: text("bio").notNull().default(""),
+  foodInterests: text("food_interests").array().notNull().default(sql`ARRAY[]::text[]`),
+  // Participant Registration spec §3 — Pending = observer (can browse +
+  // vote but cannot initiate or join a battle). Active = full participant.
+  // Default 'pending' so new claimed users MUST pass through the
+  // onboarding "Ready to Fight" choice before they can found/join.
+  // Guests are unaffected: requireClaimed still blocks them with 401
+  // before requireActive ever runs. Existing rows that were created
+  // before this change retain whatever status they already have.
+  participantStatus: text("participant_status", { enum: ["pending", "active"] })
+    .notNull()
+    .default("pending"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

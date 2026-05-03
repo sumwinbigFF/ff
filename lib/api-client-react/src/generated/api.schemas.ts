@@ -23,6 +23,18 @@ export const UserNextTier = {
   master_architect: "master_architect",
 } as const;
 
+/**
+ * Participant Registration §3 — Pending = observer (browse + vote only). Active = full participant (can initiate or join battles).
+
+ */
+export type UserParticipantStatus =
+  (typeof UserParticipantStatus)[keyof typeof UserParticipantStatus];
+
+export const UserParticipantStatus = {
+  pending: "pending",
+  active: "active",
+} as const;
+
 export interface Badge {
   id: string;
   name: string;
@@ -73,6 +85,18 @@ export interface User {
   /** PDF#5 §2 — "Win" mechanic. Elite users earn one ticket per completed Vibe-Check cook plan, redeemable in the weekly draw.
    */
   fineFeudTickets: number;
+  /** User-curated short bio (Participant Registration §1). */
+  bio: string;
+  /** User-curated list of food interest tags (e.g. ["BBQ","Vegan"]). */
+  foodInterests: string[];
+  /** Participant Registration §3 — Pending = observer (browse + vote only). Active = full participant (can initiate or join battles).
+   */
+  participantStatus: UserParticipantStatus;
+  /** Battles the user is currently a participant in (any role). */
+  currentBattleCount: number;
+  /** True for claimed users who have not yet completed the onboarding modal (no bio set, no interests, no explicit status choice).
+   */
+  needsOnboarding: boolean;
   createdAt: string;
 }
 
@@ -691,9 +715,43 @@ export interface UserProfile {
   submissionCount: number;
   streakDays: number;
   referralCount: number;
+  bio: string;
+  foodInterests: string[];
   badges: UserProfileBadgesItem[];
   recentPlates: UserProfileRecentPlatesItem[];
   createdAt: string;
+}
+
+/**
+ * Participant Registration §1 — minimalist profile update.
+ */
+export interface UpdateProfileBody {
+  /**
+   * @minLength 2
+   * @maxLength 40
+   */
+  displayName?: string;
+  /** @maxLength 500 */
+  bio?: string;
+  /** @maxItems 12 */
+  foodInterests?: string[];
+}
+
+export interface ReadyToFightBody {
+  /** True flips status to 'active'; false to 'pending' (observer). */
+  ready: boolean;
+}
+
+export type ReadyToFightResponseParticipantStatus =
+  (typeof ReadyToFightResponseParticipantStatus)[keyof typeof ReadyToFightResponseParticipantStatus];
+
+export const ReadyToFightResponseParticipantStatus = {
+  pending: "pending",
+  active: "active",
+} as const;
+
+export interface ReadyToFightResponse {
+  participantStatus: ReadyToFightResponseParticipantStatus;
 }
 
 /**

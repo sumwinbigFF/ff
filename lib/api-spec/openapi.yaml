@@ -96,6 +96,46 @@ paths:
               schema:
                 $ref: "#/components/schemas/MyActivity"
 
+  /me/profile:
+    patch:
+      operationId: updateMyProfile
+      tags: [me]
+      summary: Update the caller's bio, displayName, and food interests
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileBody"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Invalid payload
+
+  /me/ready-to-fight:
+    post:
+      operationId: setReadyToFight
+      tags: [me]
+      summary: Toggle participantStatus between pending and active
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReadyToFightBody"
+      responses:
+        "200":
+          description: Updated status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyToFightResponse"
+
   /outings:
     get:
       operationId: listOutings
@@ -943,6 +983,28 @@ components:
           description: >
             PDF#5 §2 — "Win" mechanic. Elite users earn one ticket per
             completed Vibe-Check cook plan, redeemable in the weekly draw.
+        bio:
+          type: string
+          description: User-curated short bio (Participant Registration §1).
+        foodInterests:
+          type: array
+          items:
+            type: string
+          description: User-curated list of food interest tags (e.g. ["BBQ","Vegan"]).
+        participantStatus:
+          type: string
+          enum: [pending, active]
+          description: >
+            Participant Registration §3 — Pending = observer (browse + vote
+            only). Active = full participant (can initiate or join battles).
+        currentBattleCount:
+          type: integer
+          description: Battles the user is currently a participant in (any role).
+        needsOnboarding:
+          type: boolean
+          description: >
+            True for claimed users who have not yet completed the onboarding
+            modal (no bio set, no interests, no explicit status choice).
         createdAt:
           type: string
           format: date-time
@@ -966,6 +1028,11 @@ components:
         - isVibePlus
         - weeklyArenasFounded
         - fineFeudTickets
+        - bio
+        - foodInterests
+        - participantStatus
+        - currentBattleCount
+        - needsOnboarding
         - createdAt
 
     Badge:
@@ -1697,6 +1764,12 @@ components:
           type: integer
         referralCount:
           type: integer
+        bio:
+          type: string
+        foodInterests:
+          type: array
+          items:
+            type: string
         badges:
           type: array
           items:
@@ -1744,9 +1817,47 @@ components:
         - submissionCount
         - streakDays
         - referralCount
+        - bio
+        - foodInterests
         - badges
         - recentPlates
         - createdAt
+
+    UpdateProfileBody:
+      type: object
+      description: Participant Registration §1 — minimalist profile update.
+      properties:
+        displayName:
+          type: string
+          minLength: 2
+          maxLength: 40
+        bio:
+          type: string
+          maxLength: 500
+        foodInterests:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+          maxItems: 12
+      additionalProperties: false
+
+    ReadyToFightBody:
+      type: object
+      properties:
+        ready:
+          type: boolean
+          description: True flips status to 'active'; false to 'pending' (observer).
+      required: [ready]
+      additionalProperties: false
+
+    ReadyToFightResponse:
+      type: object
+      properties:
+        participantStatus:
+          type: string
+          enum: [pending, active]
+      required: [participantStatus]
 
     MyActivity:
       type: object

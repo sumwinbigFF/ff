@@ -14,6 +14,7 @@ import {
 import { ReferralImpact } from "@/components/referral-impact";
 import { OfferSlab } from "@/components/offer-slab";
 import { BattleCreditsBadge } from "@/components/battle-credits-badge";
+import { ReadyToFightPill } from "@/components/ready-to-fight-pill";
 import {
   Sparkles, ChefHat, Coffee, Cake, Link as LinkIcon, Send,
   Swords, Heart, Trophy, Flame, Check, Calendar, Users, ArrowRight,
@@ -48,6 +49,12 @@ export default function ArchitectDashboard() {
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500/20 to-orange-500/20 text-amber-700 border border-amber-500/40 font-eyebrow text-[10px]"
               >
                 <Sparkles className="w-3 h-3" /> Elite
+              </span>
+            )}
+            <ReadyToFightPill />
+            {me && me.currentBattleCount > 0 && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-muted text-muted-foreground border border-border">
+                <Swords className="w-3 h-3" /> {me.currentBattleCount} live
               </span>
             )}
           </h1>

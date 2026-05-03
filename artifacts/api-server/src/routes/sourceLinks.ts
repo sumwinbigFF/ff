@@ -78,7 +78,8 @@ router.get("/source-links", async (req, res): Promise<void> => {
 });
 
 import { requireClaimed } from "../middlewares/requireClaimed";
-router.post("/source-links", requireClaimed, async (req, res): Promise<void> => {
+import { requireActive } from "../middlewares/requireActive";
+router.post("/source-links", requireClaimed, requireActive, async (req, res): Promise<void> => {
   const parsed = CreateSourceLinkBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });

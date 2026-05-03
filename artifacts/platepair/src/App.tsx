@@ -8,6 +8,7 @@ import { Navbar } from "@/components/layout/navbar";
 import { MobileTabBar } from "@/components/layout/mobile-tabbar";
 import { I18nProvider } from "@/lib/i18n";
 import { ClaimGateProvider } from "@/components/claim-gate";
+import { OnboardingModal } from "@/components/onboarding-modal";
 import Home from "@/pages/home";
 import ChallengeDetail from "@/pages/challenge";
 import Leaderboard from "@/pages/leaderboard";
@@ -136,6 +137,7 @@ function ClerkRoutedRouter() {
     >
       <ClaimGateProvider>
         <Router />
+        <OnboardingModal />
       </ClaimGateProvider>
     </ClerkProvider>
   );

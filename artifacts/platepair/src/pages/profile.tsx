@@ -52,7 +52,28 @@ export default function Profile() {
           <div className="flex-1 min-w-0 space-y-1.5">
             <p className="font-eyebrow text-[10px] text-muted-foreground">Cook profile</p>
             <h1 className="font-display font-bold text-3xl tracking-tight truncate">{data.displayName}</h1>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
+            {data.bio && (
+              <p
+                className="text-sm text-muted-foreground whitespace-pre-line"
+                data-testid="profile-bio"
+              >
+                {data.bio}
+              </p>
+            )}
+            {data.foodInterests.length > 0 && (
+              <div className="flex flex-wrap gap-1 pt-1" data-testid="profile-interests">
+                {data.foodInterests.map((tag) => (
+                  <Badge
+                    key={tag}
+                    variant="outline"
+                    className="text-[10px] uppercase tracking-wider"
+                  >
+                    {tag}
+                  </Badge>
+                ))}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-2 text-xs pt-1">
               {data.referralCount > 0 && (
                 <span className="inline-flex items-center gap-1 text-muted-foreground">
                   <Heart className="w-3 h-3" /> {data.referralCount} recruited

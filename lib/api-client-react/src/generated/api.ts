@@ -48,6 +48,8 @@ import type {
   Outing,
   OutingDetail,
   OutingMembership,
+  ReadyToFightBody,
+  ReadyToFightResponse,
   RecordPantryClickBody,
   RecordPantryClickResponse,
   SourceLink,
@@ -56,6 +58,7 @@ import type {
   SubmitArenaSurveyBody,
   SubmitArenaSurveyResponse,
   UpdateOfferBody,
+  UpdateProfileBody,
   User,
   UserLeaderboardEntry,
   UserProfile,
@@ -372,6 +375,178 @@ export function useGetMyActivity<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Update the caller's bio, displayName, and food interests
+ */
+export const getUpdateMyProfileUrl = () => {
+  return `/api/me/profile`;
+};
+
+export const updateMyProfile = async (
+  updateProfileBody: UpdateProfileBody,
+  options?: RequestInit,
+): Promise<User> => {
+  return customFetch<User>(getUpdateMyProfileUrl(), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateProfileBody),
+  });
+};
+
+export const getUpdateMyProfileMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMyProfile>>,
+    TError,
+    { data: BodyType<UpdateProfileBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateMyProfile>>,
+  TError,
+  { data: BodyType<UpdateProfileBody> },
+  TContext
+> => {
+  const mutationKey = ["updateMyProfile"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateMyProfile>>,
+    { data: BodyType<UpdateProfileBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateMyProfile(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateMyProfileMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateMyProfile>>
+>;
+export type UpdateMyProfileMutationBody = BodyType<UpdateProfileBody>;
+export type UpdateMyProfileMutationError = ErrorType<void>;
+
+/**
+ * @summary Update the caller's bio, displayName, and food interests
+ */
+export const useUpdateMyProfile = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMyProfile>>,
+    TError,
+    { data: BodyType<UpdateProfileBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateMyProfile>>,
+  TError,
+  { data: BodyType<UpdateProfileBody> },
+  TContext
+> => {
+  return useMutation(getUpdateMyProfileMutationOptions(options));
+};
+
+/**
+ * @summary Toggle participantStatus between pending and active
+ */
+export const getSetReadyToFightUrl = () => {
+  return `/api/me/ready-to-fight`;
+};
+
+export const setReadyToFight = async (
+  readyToFightBody: ReadyToFightBody,
+  options?: RequestInit,
+): Promise<ReadyToFightResponse> => {
+  return customFetch<ReadyToFightResponse>(getSetReadyToFightUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(readyToFightBody),
+  });
+};
+
+export const getSetReadyToFightMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setReadyToFight>>,
+    TError,
+    { data: BodyType<ReadyToFightBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setReadyToFight>>,
+  TError,
+  { data: BodyType<ReadyToFightBody> },
+  TContext
+> => {
+  const mutationKey = ["setReadyToFight"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setReadyToFight>>,
+    { data: BodyType<ReadyToFightBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setReadyToFight(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetReadyToFightMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setReadyToFight>>
+>;
+export type SetReadyToFightMutationBody = BodyType<ReadyToFightBody>;
+export type SetReadyToFightMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Toggle participantStatus between pending and active
+ */
+export const useSetReadyToFight = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setReadyToFight>>,
+    TError,
+    { data: BodyType<ReadyToFightBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setReadyToFight>>,
+  TError,
+  { data: BodyType<ReadyToFightBody> },
+  TContext
+> => {
+  return useMutation(getSetReadyToFightMutationOptions(options));
+};
 
 /**
  * @summary List upcoming outings
