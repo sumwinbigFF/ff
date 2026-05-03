@@ -85,13 +85,14 @@ export function SurveyCard({ challengeId }: { challengeId: number }) {
           <Sparkles className="w-5 h-5" />
         </div>
         <div>
-          <p className="font-eyebrow text-[11px] text-amber-700">Outcome bonus</p>
+          <p className="font-eyebrow text-[11px] text-amber-700">Final step · required to claim</p>
           <h3 className="font-display font-semibold text-2xl tracking-tight">
-            Claim your final <span className="text-amber-700">+50</span>
+            Claim your final <span className="text-amber-700">+50</span> battle points
           </h3>
           <p className="text-sm text-muted-foreground mt-1 max-w-prose">
-            Three quick taps — your Architect feedback unlocks the bonus and
-            shapes which dish FineFeud features next.
+            Three quick questions stand between you and your Architect bonus.
+            Your answers shape which ingredient FineFeud sources next — and
+            which dish we feature on the front page tomorrow.
           </p>
         </div>
       </div>
