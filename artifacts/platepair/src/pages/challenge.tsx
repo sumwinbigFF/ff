@@ -27,7 +27,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Heart, Trophy, ExternalLink, ChefHat, Music2, Instagram, Youtube, Globe,
   Crown, Medal, Award, ArrowLeft, Sparkles, ShoppingBag, Swords, Users, Lock,
-  Gavel, Hand, Scissors, Camera, MessageSquareQuote,
+  Gavel, Hand, Scissors, Camera, MessageSquareQuote, Check,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PhaseTimeline, type Phase } from "@/components/phase-timeline";
@@ -342,16 +342,45 @@ function SubmitDialog({
           className="flex-1 flex flex-col min-h-0"
         >
           <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 pb-4 space-y-5">
-          {/* Submission Quality bar — live-mirrors the server scoring math */}
-          <div className="rounded-xl border border-border bg-secondary/30 p-3 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-eyebrow text-[10px] text-muted-foreground">Submission Quality</span>
-              <span className="font-mono font-semibold tabular-nums">{quality} / 100 pts</span>
+          {/* "How Scoring Works" — full transparency per PDF#1 §3 (scoring
+              for hands/process cuts + 7-word Expert Blurb). Each line shows
+              its weight and lights up live as the user fills it in, so
+              there's zero mystery about how the 100-pt score is built. */}
+          <div className="rounded-xl border border-border bg-secondary/30 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Trophy className="w-3.5 h-3.5 text-primary" />
+                <span className="font-eyebrow text-[10px] text-muted-foreground">How Scoring Works</span>
+              </div>
+              <span className="font-mono font-semibold tabular-nums text-primary">{quality} / 100</span>
             </div>
             <Progress value={quality} className="h-2" />
-            <p className="text-[11px] text-muted-foreground">
-              Base 50 · Blurb +25 · Process +25
-            </p>
+            <ul className="space-y-1.5 pt-1">
+              {[
+                { label: "Submitted", weight: 50, met: true, hint: "Auto-credited the moment you submit." },
+                { label: "Expert Blurb (7 words)", weight: 25, met: blurbValid, hint: blurbOver ? "Trim to 7 words to claim this." : "1–7 words unlocks the bonus." },
+                { label: "Process cuts + Final result", weight: 25, met: !isJudge && hasProcessCuts && hasFinalResult, hint: isJudge ? "Cooks-only bonus." : "Check both boxes below." },
+              ].map((row) => (
+                <li key={row.label} className="flex items-center gap-2.5 text-[11px]">
+                  <span
+                    className={cn(
+                      "w-4 h-4 rounded-full flex items-center justify-center shrink-0 border",
+                      row.met
+                        ? "bg-primary/15 border-primary/40 text-primary"
+                        : "bg-muted border-border text-muted-foreground/60",
+                    )}
+                  >
+                    {row.met ? <Check className="w-2.5 h-2.5" /> : <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/40" />}
+                  </span>
+                  <span className={cn("flex-1 leading-tight", row.met ? "text-foreground" : "text-muted-foreground")}>
+                    {row.label}
+                  </span>
+                  <span className={cn("font-mono tabular-nums", row.met ? "text-primary font-semibold" : "text-muted-foreground")}>
+                    +{row.weight}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
 
           <div className="space-y-2">
