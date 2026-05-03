@@ -132,12 +132,32 @@ export const CreateSourceLinkBodyVisibility = {
   private: "private",
 } as const;
 
+/**
+ * Optional Battle Mode strategic identity for the Arena. Pure flavor — does not weight scoring.
+ * @nullable
+ */
+export type CreateSourceLinkBodyBattleStyle =
+  | (typeof CreateSourceLinkBodyBattleStyle)[keyof typeof CreateSourceLinkBodyBattleStyle]
+  | null;
+
+export const CreateSourceLinkBodyBattleStyle = {
+  speed: "speed",
+  budget: "budget",
+  taste: "taste",
+  innovation: "innovation",
+} as const;
+
 export interface CreateSourceLinkBody {
   url: string;
   /** @nullable */
   title?: string | null;
   visibility?: CreateSourceLinkBodyVisibility;
   category?: Category;
+  /**
+   * Optional Battle Mode strategic identity for the Arena. Pure flavor — does not weight scoring.
+   * @nullable
+   */
+  battleStyle?: CreateSourceLinkBodyBattleStyle;
 }
 
 export type ChallengeWithStatsPhase =
@@ -231,6 +251,20 @@ export interface TriRole {
   isJudgeB: boolean;
 }
 
+/**
+ * @nullable
+ */
+export type ChallengeWithStatsBattleStyle =
+  | (typeof ChallengeWithStatsBattleStyle)[keyof typeof ChallengeWithStatsBattleStyle]
+  | null;
+
+export const ChallengeWithStatsBattleStyle = {
+  speed: "speed",
+  budget: "budget",
+  taste: "taste",
+  innovation: "innovation",
+} as const;
+
 export interface ChallengeWithStats {
   id: number;
   sourceLinkId: number;
@@ -269,6 +303,8 @@ export interface ChallengeWithStats {
   topBlurbBody: string | null;
   /** Vote count of the top Expert Blurb (0 when none). */
   topBlurbVotes: number;
+  /** @nullable */
+  battleStyle: ChallengeWithStatsBattleStyle;
   sourceLink: SourceLink;
   createdAt: string;
 }
@@ -386,6 +422,20 @@ export const ChallengeDetailVisibility = {
   private: "private",
 } as const;
 
+/**
+ * @nullable
+ */
+export type ChallengeDetailBattleStyle =
+  | (typeof ChallengeDetailBattleStyle)[keyof typeof ChallengeDetailBattleStyle]
+  | null;
+
+export const ChallengeDetailBattleStyle = {
+  speed: "speed",
+  budget: "budget",
+  taste: "taste",
+  innovation: "innovation",
+} as const;
+
 export interface SubmissionWithVotes {
   id: number;
   challengeId: number;
@@ -494,6 +544,8 @@ export interface ChallengeDetail {
   /** @nullable */
   topBlurbBody: string | null;
   topBlurbVotes: number;
+  /** @nullable */
+  battleStyle: ChallengeDetailBattleStyle;
   sourceLink: SourceLink;
   submissions: SubmissionWithVotes[];
   leaderboard: LeaderboardEntry[];

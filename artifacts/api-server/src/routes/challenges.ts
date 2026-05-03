@@ -225,6 +225,7 @@ router.get("/challenges/:id", async (req, res): Promise<void> => {
       entryVelocity,
       topBlurbBody: topBlurb?.body ?? null,
       topBlurbVotes: Number(topBlurb?.votes ?? 0),
+      battleStyle: row.challenges.battleStyle ?? null,
       sourceLink: {
         id: row.source_links.id,
         url: row.source_links.url,

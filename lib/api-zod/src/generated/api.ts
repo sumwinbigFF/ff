@@ -144,6 +144,18 @@ export const CreateSourceLinkBody = zod.object({
     .describe(
       "PDF#4 §3 — Universal no-overlap category taxonomy. Each Arena lands in exactly one bucket; trending status is computed per-category.\n",
     ),
+  battleStyle: zod
+    .union([
+      zod.literal("speed"),
+      zod.literal("budget"),
+      zod.literal("taste"),
+      zod.literal("innovation"),
+      zod.literal(null),
+    ])
+    .nullish()
+    .describe(
+      "Optional Battle Mode strategic identity for the Arena. Pure flavor — does not weight scoring.",
+    ),
 });
 
 /**
@@ -272,6 +284,15 @@ export const ListChallengesResponseItem = zod.object({
   topBlurbVotes: zod
     .number()
     .describe("Vote count of the top Expert Blurb (0 when none)."),
+  battleStyle: zod
+    .union([
+      zod.literal("speed"),
+      zod.literal("budget"),
+      zod.literal("taste"),
+      zod.literal("innovation"),
+      zod.literal(null),
+    ])
+    .nullable(),
   sourceLink: zod.object({
     id: zod.number(),
     url: zod.string(),
@@ -390,6 +411,15 @@ export const ListActiveChallengesResponseItem = zod.object({
   topBlurbVotes: zod
     .number()
     .describe("Vote count of the top Expert Blurb (0 when none)."),
+  battleStyle: zod
+    .union([
+      zod.literal("speed"),
+      zod.literal("budget"),
+      zod.literal("taste"),
+      zod.literal("innovation"),
+      zod.literal(null),
+    ])
+    .nullable(),
   sourceLink: zod.object({
     id: zod.number(),
     url: zod.string(),
@@ -541,6 +571,15 @@ export const GetChallengeResponse = zod.object({
     .describe("PDF#4 §2 — submissions per hour over the last 6 hours."),
   topBlurbBody: zod.string().nullable(),
   topBlurbVotes: zod.number(),
+  battleStyle: zod
+    .union([
+      zod.literal("speed"),
+      zod.literal("budget"),
+      zod.literal("taste"),
+      zod.literal("innovation"),
+      zod.literal(null),
+    ])
+    .nullable(),
   sourceLink: zod.object({
     id: zod.number(),
     url: zod.string(),

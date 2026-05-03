@@ -24,10 +24,30 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { useClaimGate } from "@/components/claim-gate";
+import { cn } from "@/lib/utils";
 import {
   Send, Plus, ChefHat, Link as LinkIcon, Music2, Instagram, Youtube, Facebook, Globe,
   ArrowRight, Users, ClipboardPaste, UtensilsCrossed, Vote, Trophy, Sparkles, Heart, Lock,
+  Zap, Wallet, Salad, Lightbulb,
 } from "lucide-react";
+
+// Battle Mode §2.1 — strategic identity picked at Arena creation.
+// Pure flavor: it does NOT alter scoring (kept fair on purpose) but it gives
+// every Arena a vibe, drives recruitment copy ("we're going Speed — pull up"),
+// and unlocks the trend HUD on the Arena page.
+type BattleStyle = "speed" | "budget" | "taste" | "innovation";
+const BATTLE_STYLES: Array<{
+  key: BattleStyle;
+  label: string;
+  tagline: string;
+  Icon: typeof Zap;
+  cls: string;
+}> = [
+  { key: "speed", label: "Speed", tagline: "Fastest plate wins the room", Icon: Zap, cls: "text-amber-600 border-amber-500/40 bg-amber-500/10" },
+  { key: "budget", label: "Budget", tagline: "Cheapest hack, biggest flex", Icon: Wallet, cls: "text-emerald-700 border-emerald-500/40 bg-emerald-500/10" },
+  { key: "taste", label: "Taste", tagline: "Pure flavor, no shortcuts", Icon: Salad, cls: "text-rose-700 border-rose-500/40 bg-rose-500/10" },
+  { key: "innovation", label: "Innovation", tagline: "Surprise the judges", Icon: Lightbulb, cls: "text-indigo-700 border-indigo-500/40 bg-indigo-500/10" },
+];
 import { BattleCreditsBadge } from "@/components/battle-credits-badge";
 import type { Phase } from "@/components/phase-timeline";
 
@@ -188,6 +208,7 @@ export default function Home() {
   const [title, setTitle] = useState("");
   const [isPrivate, setIsPrivate] = useState(false);
   const [category, setCategory] = useState<Category>("global_fusion");
+  const [battleStyle, setBattleStyle] = useState<BattleStyle | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const { t } = useI18n();
 
@@ -291,6 +312,7 @@ export default function Home() {
           title: title.trim() || undefined,
           visibility: isPrivate ? "private" : "public",
           category,
+          battleStyle,
         },
       }),
     );
@@ -432,6 +454,44 @@ export default function Home() {
                       ))}
                     </SelectContent>
                   </Select>
+                </div>
+
+                {/* Battle Mode §2.1 — Battle Style picker. Optional; if no
+                    style is picked the Arena just shows no badge. We surface
+                    this BEFORE visibility because it's the most engaging
+                    decision in the create flow. */}
+                <div className="mt-4">
+                  <p className="font-eyebrow text-[10px] text-muted-foreground mb-2">
+                    Pick your Battle Style <span className="opacity-60">· optional</span>
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="radiogroup" aria-label="Battle style">
+                    {BATTLE_STYLES.map((s) => {
+                      const active = battleStyle === s.key;
+                      return (
+                        <button
+                          key={s.key}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          data-testid={`button-battle-style-${s.key}`}
+                          onClick={() => setBattleStyle(active ? null : s.key)}
+                          disabled={createLink.isPending}
+                          className={cn(
+                            "group flex flex-col items-start gap-1 p-3 rounded-xl border text-left transition-all",
+                            active
+                              ? `${s.cls} ring-2 ring-offset-1 ring-current`
+                              : "bg-card border-border hover:border-foreground/30",
+                          )}
+                        >
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-sm">
+                            <s.Icon className="w-4 h-4" />
+                            {s.label}
+                          </span>
+                          <span className="text-[11px] leading-tight opacity-80">{s.tagline}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 {/* Visibility toggle — Private Feuds (invite-only) */}

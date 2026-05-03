@@ -939,6 +939,10 @@ components:
           enum: [public, private]
         category:
           $ref: "#/components/schemas/Category"
+        battleStyle:
+          type: ["string", "null"]
+          enum: [speed, budget, taste, innovation, null]
+          description: Optional Battle Mode strategic identity for the Arena. Pure flavor — does not weight scoring.
       required:
         - url
 
@@ -1127,6 +1131,9 @@ components:
         topBlurbVotes:
           type: integer
           description: Vote count of the top Expert Blurb (0 when none).
+        battleStyle:
+          type: ["string", "null"]
+          enum: [speed, budget, taste, innovation, null]
         sourceLink:
           $ref: "#/components/schemas/SourceLink"
         createdAt:
@@ -1156,6 +1163,7 @@ components:
         - entryVelocity
         - topBlurbBody
         - topBlurbVotes
+        - battleStyle
         - sourceLink
         - createdAt
 
@@ -1217,6 +1225,9 @@ components:
           type: ["string", "null"]
         topBlurbVotes:
           type: integer
+        battleStyle:
+          type: ["string", "null"]
+          enum: [speed, budget, taste, innovation, null]
         sourceLink:
           $ref: "#/components/schemas/SourceLink"
         submissions:
@@ -1256,6 +1267,7 @@ components:
         - entryVelocity
         - topBlurbBody
         - topBlurbVotes
+        - battleStyle
         - sourceLink
         - submissions
         - leaderboard

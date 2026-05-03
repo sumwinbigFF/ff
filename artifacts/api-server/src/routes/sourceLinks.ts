@@ -142,6 +142,14 @@ router.post("/source-links", requireClaimed, async (req, res): Promise<void> => 
   const endAt = new Date(startAt.getTime() + TOTAL_MS);
 
   const visibility = parsed.data.visibility === "private" ? "private" : "public";
+  // Battle Mode §2.1 — optional strategic identity. Whitelist explicitly
+  // (Zod's enum already validated, but be defensive against null/undefined
+  // both at the API edge and the DB write).
+  const ALLOWED_STYLES = new Set(["speed", "budget", "taste", "innovation"]);
+  const battleStyle =
+    parsed.data.battleStyle && ALLOWED_STYLES.has(parsed.data.battleStyle)
+      ? parsed.data.battleStyle
+      : null;
   // Every Arena gets an invite token — Founders use it to build role-tagged
   // recruitment URLs (/invite/<token>?role=partner) regardless of visibility.
   const inviteToken = randomBytes(12).toString("base64url");
@@ -175,6 +183,7 @@ router.post("/source-links", requireClaimed, async (req, res): Promise<void> => 
         founderId: req.userId,
         // partnerId/judgeId stay NULL until invitees claim slots.
         triRoleCompleteAt: null,
+        battleStyle,
       })
       .returning();
     if (req.userId) {
@@ -257,6 +266,7 @@ router.post("/source-links", requireClaimed, async (req, res): Promise<void> => 
       submissionCount: 0,
       voteCount: 0,
       category: sourceLink.category,
+      battleStyle: challenge.battleStyle ?? null,
       entryVelocity: 0,
       topBlurbBody: null,
       topBlurbVotes: 0,

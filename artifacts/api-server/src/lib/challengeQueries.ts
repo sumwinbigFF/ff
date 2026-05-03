@@ -322,6 +322,7 @@ export async function getChallengesWithStats(
       entryVelocity: Number(r.entryVelocity) || 0,
       topBlurbBody: r.topBlurbBody ?? null,
       topBlurbVotes: Number(r.topBlurbVotes) || 0,
+      battleStyle: r.challenge.battleStyle ?? null,
       sourceLink: {
         id: r.sourceLink.id,
         url: r.sourceLink.url,

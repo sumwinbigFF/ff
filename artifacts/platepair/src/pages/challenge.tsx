@@ -40,6 +40,7 @@ import { SurveyCard } from "@/components/survey-card";
 import { OfferSlab } from "@/components/offer-slab";
 import { ExpertBlurbs } from "@/components/expert-blurbs";
 import { PlanCookButton } from "@/components/plan-cook-button";
+import { BattleHud, BattleRecap, BattleStylePill } from "@/components/battle-mode";
 
 function platformIcon(p: string) {
   switch (p) {
@@ -733,6 +734,7 @@ export default function ChallengeDetail() {
                   {platformIcon(challenge.sourceLink.platform)} {challenge.sourceLink.platform}
                 </span>
                 <PhaseBadge phase={livePhase} />
+                <BattleStylePill style={challenge.battleStyle} />
                 {challenge.visibility === "private" && (
                   <span
                     data-testid="badge-private"
@@ -860,6 +862,31 @@ export default function ChallengeDetail() {
       </section>
 
       <div className="container mx-auto px-4 py-12 space-y-12" ref={duelRef}>
+        {/* Battle Mode §2.3 — Recap card sits at the very top of the
+            outcome/closed phase so the headline is the FIRST thing readers
+            see when they scroll into the conclusion. */}
+        {(livePhase === "outcome" || livePhase === "closed") && (
+          <BattleRecap
+            triRole={challenge.triRole}
+            submissions={challenge.submissions}
+            battleStyle={challenge.battleStyle}
+            challengeTitle={challenge.title}
+          />
+        )}
+
+        {/* Battle Mode §2.2 — Live HUD. Renders only once voting actually
+            opens (Tri-Role complete + plates submitted) so it doesn't
+            mislead during prep. Carries through outcome as the "final tally"
+            view, then disappears in closed once Recap above subsumes it. */}
+        {livePhase === "voting" && (
+          <BattleHud
+            triRole={challenge.triRole}
+            submissions={challenge.submissions}
+            battleStyle={challenge.battleStyle}
+            phase={livePhase}
+          />
+        )}
+
         {/* TEAM VIEW — Tri-Role recruitment / status. Always rendered, but
             stands alone when the Arena is still pending (clock hasn't started). */}
         <TeamView

@@ -1,0 +1,100 @@
+Here’s a ready‑to‑export PDF‑style spec you can drop into Replit (or into a .pdf / spec.md file) so it knows how to upgrade your current FindFeud + PlatePair battle setup to something 1000× more engaging. �
+I’ll structure this as a tight, engineer‑friendly spec so Replit’s Agent can update your existing code instead of rebuilding from scratch. �
+Spec: “Battle Mode” Upgrade for PlatePair × FindFeud
+1. Vision
+Turn the current FindFeud × PlatePair scoring system into a structured, social battle layer that:
+Feels like a real “contest” (teams, stakes, progression),
+Re‑uses the existing survey‑style answer‑submission and scoring logic,
+Attaches the battle to home‑cooked meals and quick‑cook videos rather than abstract trivia. �
+Success = users think:
+“This is our weekly cook‑battle, not just a quiz.”
+2. Core upgrades (what to change)
+Keep the current:
+Teams, users, and “plate” video feeds. �
+Answer‑submission / voting flow (FindFeud‑style). �
+Add these 3 layers on top:
+2.1 Pre‑battle setup
+Each match is a “Battle Session” tied to:
+A prompt (e.g., “Best 10‑minute weeknight hack”).
+A video theme (from your PlatePair video database).
+Before battle starts, each team selects:
+A “Battle Style” (e.g., Speed, Budget, Taste, Innovation).
+Optional “Battle Cards” (1–3 limited‑use modifiers, e.g., “Double‑up this round,” “Steal from opponent”).
+Store this on the backend as:
+battle_session_id → teams, selected styles, remaining cards, video theme. �
+Why this helps:
+This gives the battle meaning and strategy before the first answer, so it doesn’t feel like a generic quiz. �
+2.2 In‑battle experience
+During the battle:
+Show a live battle HUD:
+Side‑by‑side team scores with trend arrows (+12%, ‑3%).
+A “trend meter” showing which style is winning (e.g., “Speed is trending”, “Budget is under pressure”).
+For each round:
+Teams submit answers (existing FindFeud logic),
+Then Replit:
+Applies style weights (e.g., all “Speed”‑style answers get 1.2× weight).
+Optionally applies card effects (e.g., “Double‑up” = 2× score this round).
+Show real‑time feedback:
+Pop‑up text:
+“Team A’s 3‑minute ramen hack just took the lead.”
+“Team B is trending spicy!”
+Color‑coded badges on team avatars. �
+This raises engagement by making the battle feel dynamic, not just static scoring. �
+2.3 Post‑battle narrative & progression
+After the battle ends:
+Generate a “Battle Recap” card:
+Title: “Team A beats Team B by 15% on ‘Best 10‑Minute Weeknight Hack’.”
+Short summary + 3 stats (e.g., average hack time, average star rating, surprise‑factor).
+Reward teams/users with:
+Badges (e.g., Midnight Noodle Ninja, Weeknight Speed‑Hacker).
+Season points stored in a seasons table (user_id, team_id, total_points, current_rank).
+Optionally, tie badges to unlockable plates (video thumbnails) or featured spots in the feed. �
+This turns single battles into a long‑term narrative people want to come back to. �
+3. What Replit should keep vs. change
+�
+4. Simple data‑model sketch (for Replit)
+On the backend, introduce:
+// Battle Session
+BattleSession {
+  id
+  prompt: string          // "Best 10-minute hack"
+  theme_video_id: string  // links to PlatePair video
+  start_at: DateTime
+  end_at: DateTime
+}
+
+// TeamBattleConfig (per team per battle)
+TeamBattleConfig {
+  battle_session_id
+  team_id
+  style: "Speed" | "Budget" | "Taste" | "Innovation"
+  remaining_cards: [{ type, used: bool }]
+}
+
+// Round
+BattleRound {
+  id
+  battle_session_id
+  round_number
+  video_theme_id?        // if per‑round theme
+  scores: { team_id: number }
+}
+
+// Badge
+Badge {
+  id
+  title: string          // "Midnight Noodle Ninja"
+  description: string
+  unlock_criteria: string // e.g., "win 3 Speed‑style battles"
+}
+This keeps your existing schema but adds one clear “battle layer” on top. �
+5. How to make this “1000× better” in practice
+For Replit, frame the task as:
+“Take the existing FindFeud‑style answer‑scoring + PlatePair team/video flow, and wrap it with a structured battle system that exposes: pre‑selection (styles/cards), in‑battle feedback (HUD + meters), and post‑battle progression (badges + seasons).”
+Replit’s Agent can:
+Reuse controllers / routes for answers and teams,
+Add a new battle router, models, and views,
+Transform the UI into a battle‑centered experience, not a quiz overlay. �
+Would you like me to now:
+dump this spec as a clean Markdown file (you can turn into PDF), or
+assemble a minimal .pdf‑style text layout (with headers, page breaks, etc.) that Replit’s Agent can ingest and run a migration against?
