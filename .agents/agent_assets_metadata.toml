@@ -71,3 +71,15 @@ id = "bVMUR_N68FLP7ItrjhdVS"
 uri = "file://scripts/exports/finefeud-functions.pdf"
 type = "pdf"
 title = "FineFeud — Complete Function & Feature Map (12 pages)"
+
+[[outputs]]
+id = "9NZpWkAv4WrZVMJ4evebJ"
+uri = "file://.local/exports/FineFeud_Breakdown.pdf"
+type = "pdf"
+title = "FineFeud — Functional Breakdown & Code Snapshot (PDF)"
+
+[[outputs]]
+id = "NMLHYFMeOU4C9iZTToPdI"
+uri = "file://.local/exports/FineFeud_Breakdown.md"
+type = "text"
+title = "FineFeud — Functional Breakdown & Code Snapshot (Markdown source)"
