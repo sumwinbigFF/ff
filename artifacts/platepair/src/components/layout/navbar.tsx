@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import {
-  Salad, Trophy, Award, Sparkles, Crown, LayoutDashboard, Flame, Globe,
-  CalendarClock, LogIn, LogOut,
+  Salad, Sparkles, Crown, LayoutDashboard, Flame, Globe, Swords, Home as HomeIcon,
+  LogIn, LogOut,
 } from "lucide-react";
 import { useClerk, useUser } from "@clerk/react";
 import { Button } from "@/components/ui/button";
@@ -36,9 +36,10 @@ export function Navbar() {
   const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
   function navLinkClass(path: string) {
+    const active = path === "/" ? location === "/" : location === path || location.startsWith(path + "/");
     return cn(
       "text-sm font-semibold transition-colors flex items-center gap-1.5",
-      location === path ? "text-primary" : "text-muted-foreground hover:text-primary",
+      active ? "text-primary" : "text-muted-foreground hover:text-primary",
     );
   }
 
@@ -54,24 +55,27 @@ export function Navbar() {
           </span>
         </Link>
 
+        {/* PDF spec §1-§4: navbar reduced to exactly 4 destinations —
+            Arena Hub (paste a link), My Battles (Tri-Role dashboard),
+            Voting Feed (community-judged), Pro Status (architect dashboard).
+            Leaderboard / Winners / Planner are still mounted as routes and
+            reachable from in-page CTAs and the user chip. */}
         <nav className="hidden md:flex items-center gap-7">
+          <Link href="/" className={navLinkClass("/")} data-testid="nav-arena-hub">
+            <HomeIcon className="w-4 h-4" /> Arena Hub
+          </Link>
+          {/* Always visible per spec's strict 4-destination IA. When signed
+              out, /battles itself shows a "Sign in" CTA — the route is the
+              gate, not the nav link. */}
+          <Link href="/battles" className={navLinkClass("/battles")} data-testid="nav-battles">
+            <Swords className="w-4 h-4" /> My Battles
+          </Link>
           <Link href="/feed" className={navLinkClass("/feed")} data-testid="nav-feed">
-            <Flame className="w-4 h-4" /> {t("nav.feed")}
+            <Flame className="w-4 h-4" /> Voting Feed
           </Link>
-          <Link href="/leaderboard" className={navLinkClass("/leaderboard")}>
-            <Trophy className="w-4 h-4" /> {t("nav.leaderboard")}
+          <Link href="/architect" className={navLinkClass("/architect")} data-testid="nav-pro-status">
+            <LayoutDashboard className="w-4 h-4" /> Pro Status
           </Link>
-          <Link href="/winners" className={navLinkClass("/winners")}>
-            <Award className="w-4 h-4" /> {t("nav.winners")}
-          </Link>
-          <Link href="/planner" className={navLinkClass("/planner")} data-testid="nav-planner">
-            <CalendarClock className="w-4 h-4" /> {t("nav.planner")}
-          </Link>
-          {showArchitectLink && (
-            <Link href="/architect" className={navLinkClass("/architect")} data-testid="nav-architect">
-              <LayoutDashboard className="w-4 h-4" /> {t("nav.architect")}
-            </Link>
-          )}
         </nav>
 
         <div className="flex items-center gap-3">

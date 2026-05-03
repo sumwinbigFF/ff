@@ -594,6 +594,8 @@ export default function ChallengeDetail() {
                 sponsorUrl={challenge.sponsorUrl}
                 challengeTitle={challenge.title}
                 challengeId={challenge.id}
+                triRole={challenge.triRole}
+                inviteToken={challenge.inviteToken}
                 onCookCompete={handleCookCompete}
                 onShare={handleShare}
                 onScrollToVote={handleScrollToVote}

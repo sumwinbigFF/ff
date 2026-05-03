@@ -15,6 +15,7 @@ import vibePlansRouter from "./vibePlans";
 import eventsRouter from "./events";
 import stripeRouter from "./stripe";
 import claimRouter from "./claim";
+import meRouter from "./me";
 
 const router: IRouter = Router();
 
@@ -34,5 +35,6 @@ router.use(vibePlansRouter);
 router.use(eventsRouter);
 router.use(stripeRouter);
 router.use(claimRouter);
+router.use(meRouter);
 
 export default router;

@@ -15,6 +15,7 @@ import InviteAccept from "@/pages/invite";
 import ArchitectDashboard from "@/pages/architect";
 import FeedPage from "@/pages/feed";
 import PlannerPage from "@/pages/planner";
+import BattlesPage from "@/pages/battles";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -87,6 +88,7 @@ function Router() {
         <Switch>
           <Route path="/" component={Home} />
           <Route path="/feed" component={FeedPage} />
+          <Route path="/battles" component={BattlesPage} />
           <Route path="/architect" component={ArchitectDashboard} />
           <Route path="/planner" component={PlannerPage} />
           <Route path="/challenges/:id" component={ChallengeDetail} />
