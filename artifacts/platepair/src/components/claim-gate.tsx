@@ -50,8 +50,14 @@ export function ClaimGateProvider({ children }: { children: ReactNode }) {
   const pendingRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn || claimed) return;
-    setClaimed(true);
+    if (!isLoaded) return;
+    if (!isSignedIn) {
+      // Sign-out / account switch: drop the claimed flag so the next
+      // sign-in re-runs the claim flow against the new identity.
+      if (claimed) setClaimed(false);
+      return;
+    }
+    if (claimed) return;
     claimAccount().then((ok) => {
       qc.invalidateQueries();
       const action = pendingRef.current;
@@ -59,17 +65,16 @@ export function ClaimGateProvider({ children }: { children: ReactNode }) {
       setOpen(false);
       if (!ok) {
         if (action) {
-          // Hard requirement: claim must succeed before ANY privileged action
-          // is replayed. Otherwise the action would fire under the wrong
-          // ff_uid and the user's anonymous progress would be orphaned.
           toast({
             title: "Could not link your account",
             description: "Please refresh and try again.",
             variant: "destructive",
           });
         }
+        // Leave claimed=false so the next privileged action retries.
         return;
       }
+      setClaimed(true);
       if (action) action();
     });
   }, [isLoaded, isSignedIn, claimed, qc, toast]);
