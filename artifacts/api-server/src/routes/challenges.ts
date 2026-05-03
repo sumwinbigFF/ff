@@ -145,6 +145,7 @@ router.get("/challenges/:id", async (req, res): Promise<void> => {
     founderId: row.challenges.founderId,
     partnerId: row.challenges.partnerId,
     judgeId: row.challenges.judgeId,
+    judgeBId: row.challenges.judgeBId,
     triRoleCompleteAt: row.challenges.triRoleCompleteAt,
   });
   if (!allowed) {
@@ -185,6 +186,7 @@ router.get("/challenges/:id", async (req, res): Promise<void> => {
     row.challenges.founderId,
     row.challenges.partnerId,
     row.challenges.judgeId,
+    row.challenges.judgeBId,
   ]);
   const triRole = buildTriRole(row.challenges, req.userId, nameById);
 

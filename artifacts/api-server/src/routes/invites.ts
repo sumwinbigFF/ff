@@ -21,7 +21,12 @@ router.post("/invites/:token/accept", requireClaimed, async (req, res): Promise<
     res.status(400).json({ error: parsedBody.error.message });
     return;
   }
-  const requestedRole = parsedBody.data.role ?? null;
+  // Back-compat: legacy clients send `role=judge` meaning Team A judge.
+  // New clients send `judge_a` (Team A judge, picked by Founder) or
+  // `judge_b` (Team B judge, picked by Partner/Competitor).
+  const rawRole = parsedBody.data.role ?? null;
+  const requestedRole: "partner" | "judge_a" | "judge_b" | null =
+    rawRole === "judge" ? "judge_a" : (rawRole as "partner" | "judge_a" | "judge_b" | null);
 
   // Single transaction: lock the challenge row, optionally claim the slot,
   // and (if Tri-Role just completed) restart the lifecycle clock + mark the
@@ -33,9 +38,10 @@ router.post("/invites/:token/accept", requireClaimed, async (req, res): Promise<
       founder_id: string | null;
       partner_id: string | null;
       judge_id: string | null;
+      judge_b_id: string | null;
       tri_role_complete_at: Date | null;
     }>(sql`
-      SELECT id, founder_id, partner_id, judge_id, tri_role_complete_at
+      SELECT id, founder_id, partner_id, judge_id, judge_b_id, tri_role_complete_at
       FROM challenges
       WHERE invite_token = ${token}
       FOR UPDATE
@@ -46,6 +52,7 @@ router.post("/invites/:token/accept", requireClaimed, async (req, res): Promise<
         founder_id: string | null;
         partner_id: string | null;
         judge_id: string | null;
+        judge_b_id: string | null;
         tri_role_complete_at: Date | null;
       }[];
     }).rows[0];
@@ -55,6 +62,7 @@ router.post("/invites/:token/accept", requireClaimed, async (req, res): Promise<
       founderId: challenge.founder_id,
       partnerId: challenge.partner_id,
       judgeId: challenge.judge_id,
+      judgeBId: challenge.judge_b_id,
     };
     let role = getMyRole(current, req.userId);
     let slotFilled = false;
@@ -70,25 +78,34 @@ router.post("/invites/:token/accept", requireClaimed, async (req, res): Promise<
         current.partnerId = req.userId;
         role = "partner";
         slotFilled = true;
-      } else if (requestedRole === "judge" && !challenge.judge_id) {
+      } else if (requestedRole === "judge_a" && !challenge.judge_id) {
         await tx.update(challengesTable)
           .set({ judgeId: req.userId })
           .where(eq(challengesTable.id, challenge.id));
         current.judgeId = req.userId;
         role = "judge";
         slotFilled = true;
+      } else if (requestedRole === "judge_b" && !challenge.judge_b_id) {
+        await tx.update(challengesTable)
+          .set({ judgeBId: req.userId })
+          .where(eq(challengesTable.id, challenge.id));
+        current.judgeBId = req.userId;
+        role = "judge_b";
+        slotFilled = true;
       }
       // If the slot was already filled by someone else, fall through silently
       // — the user still gets the invite cookie + read access, just no role.
     }
 
-    // Did this call complete the Tri-Role? If so, start the 144h lifecycle
-    // clock and promote the founder to Pro Architect.
+    // 2-Judge spec §2: Arena activates only when ALL FOUR slots are filled
+    // (Team A = Founder + Judge A; Team B = Partner + Judge B). Start the
+    // 144h lifecycle clock + promote the founder on the transition.
     if (
       slotFilled &&
       !challenge.tri_role_complete_at &&
       current.partnerId &&
-      current.judgeId
+      current.judgeId &&
+      current.judgeBId
     ) {
       const now = new Date();
       await tx.update(challengesTable)

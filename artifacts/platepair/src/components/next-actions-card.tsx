@@ -5,17 +5,22 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import type { Phase } from "./phase-timeline";
 
-function buildRoleInviteUrl(token: string, role: "partner" | "judge"): string {
+type InviteRole = "partner" | "judge_a" | "judge_b";
+
+function buildRoleInviteUrl(token: string, role: InviteRole): string {
   if (typeof window === "undefined") return "";
   return `${window.location.origin}${import.meta.env.BASE_URL}invite/${token}?role=${role}`;
 }
 
-function buildRoleInviteMessage(url: string, role: "partner" | "judge", arenaTitle: string): string {
+function buildRoleInviteMessage(url: string, role: InviteRole, arenaTitle: string): string {
   const dish = arenaTitle.trim() ? ` — "${arenaTitle.trim()}"` : "";
   if (role === "partner") {
     return `Pull up — I just opened a FineFeud Arena${dish} and I need a worthy cook to face off against me. ${url}`;
   }
-  return `I need an unbiased judge for my FineFeud Arena${dish}. One tap, you crown the winner. ${url}`;
+  if (role === "judge_a") {
+    return `I'm in a FineFeud Arena${dish} and I need YOU as MY judge for Team A. One tap, you protect our side. ${url}`;
+  }
+  return `I'm in a FineFeud Arena${dish} and I need YOU as MY judge for Team B. Fair-play, no bias — one tap. ${url}`;
 }
 
 /**
@@ -74,14 +79,15 @@ export function NextActionsCard({
   // PDF spec §2: prefer the specific missing slot. We share the role-tagged
   // URL (so the invitee is auto-claimed into that slot) instead of the
   // generic Arena URL which doesn't tag a role.
-  async function shareRoleInvite(role: "partner" | "judge") {
+  async function shareRoleInvite(role: InviteRole) {
     if (!inviteToken) {
       onShare();
       return;
     }
     const url = buildRoleInviteUrl(inviteToken, role);
     const message = buildRoleInviteMessage(url, role, challengeTitle);
-    const niceLabel = role === "partner" ? "Partner" : "Judge";
+    const niceLabel =
+      role === "partner" ? "Competitor" : role === "judge_a" ? "Judge A" : "Judge B";
     try {
       if (typeof navigator !== "undefined" && navigator.share) {
         await navigator.share({ title: `Join my Arena as ${niceLabel}`, text: message, url });
@@ -101,37 +107,48 @@ export function NextActionsCard({
     toast({ title: "Copy this link", description: url });
   }
 
-  const missingFounderRole: "partner" | "judge" | null =
-    phase === "pending" && triRole.isFounder
-      ? !triRole.partnerId ? "partner" : !triRole.judgeId ? "judge" : null
-      : null;
-
-  const pendingPrimary: PrimaryAction =
-    missingFounderRole === "partner"
-      ? {
-          icon: PartnerIcon,
-          title: "Assign Partner",
-          subtitle: "Send the role-tagged link to lock in your Partner",
-          cta: "Share invite",
-          onClick: () => { void shareRoleInvite("partner"); },
-        }
-      : missingFounderRole === "judge"
-        ? {
-            icon: Scale,
-            title: "Assign Judge",
-            subtitle: "Send the role-tagged link to lock in your Judge",
-            cta: "Share invite",
-            onClick: () => { void shareRoleInvite("judge"); },
-          }
-        : {
-            icon: Share2,
-            title: "Awaiting Tri-Role",
-            subtitle: triRole.isFounder
-              ? "All slots filled — clock starts on activation"
-              : "The Founder is recruiting Partner & Judge",
-            cta: "Share arena",
-            onClick: onShare,
-          };
+  // 2-Judge spec §4: founders see "Invite Competitor" + "Invite My Judge".
+  // Once the competitor joins, THEY are responsible for inviting Judge B.
+  // Priority: founder partner first → founder judge_a → partner judge_b.
+  let pendingPrimary: PrimaryAction;
+  if (phase === "pending" && triRole.isFounder && !triRole.partnerId) {
+    pendingPrimary = {
+      icon: PartnerIcon,
+      title: "Invite Competitor",
+      subtitle: "Send the role-tagged link to lock in Team B's cook",
+      cta: "Share invite",
+      onClick: () => { void shareRoleInvite("partner"); },
+    };
+  } else if (phase === "pending" && triRole.isFounder && !triRole.judgeId) {
+    pendingPrimary = {
+      icon: Scale,
+      title: "Invite Your Judge",
+      subtitle: "Pick Team A's judge — your side's arbiter",
+      cta: "Share invite",
+      onClick: () => { void shareRoleInvite("judge_a"); },
+    };
+  } else if (phase === "pending" && triRole.isPartner && !triRole.judgeBId) {
+    pendingPrimary = {
+      icon: Scale,
+      title: "Invite Your Judge",
+      subtitle: "Pick Team B's judge — your side's arbiter",
+      cta: "Share invite",
+      onClick: () => { void shareRoleInvite("judge_b"); },
+    };
+  } else {
+    const awaitingBoth = !triRole.judgeId || !triRole.judgeBId;
+    pendingPrimary = {
+      icon: Share2,
+      title: awaitingBoth ? "Awaiting Both Judges" : "Awaiting Tri-Role",
+      subtitle: triRole.isFounder
+        ? "Each team picks its own judge — fair-play feud"
+        : triRole.isPartner
+          ? "Recruit your Judge B to lock in Team B"
+          : "Both teams still recruiting their judges",
+      cta: "Share arena",
+      onClick: onShare,
+    };
+  }
 
   const primary: PrimaryAction =
     phase === "pending"

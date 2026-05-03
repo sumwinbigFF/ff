@@ -105,12 +105,15 @@ export type TriRolePayload = {
   partnerName: string | null;
   judgeId: string | null;
   judgeName: string | null;
+  judgeBId: string | null;
+  judgeBName: string | null;
   triRoleCompleteAt: Date | null;
   arenaActivationTimeSec: number | null;
-  myRole: "founder" | "partner" | "judge" | null;
+  myRole: "founder" | "partner" | "judge" | "judge_b" | null;
   isFounder: boolean;
   isPartner: boolean;
   isJudge: boolean;
+  isJudgeB: boolean;
 };
 
 /**
@@ -124,6 +127,7 @@ export function buildTriRole(
     founderId: string | null;
     partnerId: string | null;
     judgeId: string | null;
+    judgeBId: string | null;
     triRoleCompleteAt: Date | null;
     createdAt: Date;
   },
@@ -133,7 +137,16 @@ export function buildTriRole(
   const isFounder = !!requesterUserId && c.founderId === requesterUserId;
   const isPartner = !!requesterUserId && c.partnerId === requesterUserId;
   const isJudge = !!requesterUserId && c.judgeId === requesterUserId;
-  const myRole = isFounder ? "founder" : isPartner ? "partner" : isJudge ? "judge" : null;
+  const isJudgeB = !!requesterUserId && c.judgeBId === requesterUserId;
+  const myRole: "founder" | "partner" | "judge" | "judge_b" | null = isFounder
+    ? "founder"
+    : isPartner
+      ? "partner"
+      : isJudge
+        ? "judge"
+        : isJudgeB
+          ? "judge_b"
+          : null;
   const arenaActivationTimeSec = c.triRoleCompleteAt
     ? Math.max(0, Math.floor((c.triRoleCompleteAt.getTime() - c.createdAt.getTime()) / 1000))
     : null;
@@ -144,12 +157,15 @@ export function buildTriRole(
     partnerName: c.partnerId ? nameById.get(c.partnerId) ?? null : null,
     judgeId: c.judgeId,
     judgeName: c.judgeId ? nameById.get(c.judgeId) ?? null : null,
+    judgeBId: c.judgeBId,
+    judgeBName: c.judgeBId ? nameById.get(c.judgeBId) ?? null : null,
     triRoleCompleteAt: c.triRoleCompleteAt,
     arenaActivationTimeSec,
     myRole,
     isFounder,
     isPartner,
     isJudge,
+    isJudgeB,
   };
 }
 
@@ -222,12 +238,14 @@ export async function getChallengesWithStats(
           ${challengesTable.founderId} = ${requesterUserId}
           OR ${challengesTable.partnerId} = ${requesterUserId}
           OR ${challengesTable.judgeId} = ${requesterUserId}
+          OR ${challengesTable.judgeBId} = ${requesterUserId}
         ))
       ) AND (
         ${challengesTable.triRoleCompleteAt} IS NOT NULL
         OR ${challengesTable.founderId} = ${requesterUserId}
         OR ${challengesTable.partnerId} = ${requesterUserId}
         OR ${challengesTable.judgeId} = ${requesterUserId}
+        OR ${challengesTable.judgeBId} = ${requesterUserId}
       )`
     : sql`${challengesTable.visibility} = 'public' AND ${challengesTable.triRoleCompleteAt} IS NOT NULL`;
 
@@ -266,7 +284,7 @@ export async function getChallengesWithStats(
   }
 
   const nameById = await fetchDisplayNames(
-    rows.flatMap((r) => [r.challenge.founderId, r.challenge.partnerId, r.challenge.judgeId]),
+    rows.flatMap((r) => [r.challenge.founderId, r.challenge.partnerId, r.challenge.judgeId, r.challenge.judgeBId]),
   );
 
   return rows.map((r) => {

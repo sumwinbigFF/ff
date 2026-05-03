@@ -16,6 +16,7 @@ export const challengesTable = pgTable("challenges", {
   founderId: text("founder_id"),
   partnerId: text("partner_id"),
   judgeId: text("judge_id"),
+  judgeBId: text("judge_b_id"),
   triRoleCompleteAt: timestamp("tri_role_complete_at", { withTimezone: true }),
   winnerPayoutAt: timestamp("winner_payout_at", { withTimezone: true }),
   sponsorName: text("sponsor_name"),

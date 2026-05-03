@@ -28,10 +28,20 @@ export default function InviteAccept() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const token = params?.token ?? "";
+  // 2-Judge spec: invites can carry `partner`, `judge_a` (Team A judge,
+  // picked by the Founder), or `judge_b` (Team B judge, picked by the
+  // Partner). Legacy `judge` links remain valid — server treats them as
+  // `judge_a`.
   const requestedRole = (() => {
     const r = new URLSearchParams(search).get("role");
-    return r === "partner" || r === "judge" ? r : undefined;
+    return r === "partner" || r === "judge" || r === "judge_a" || r === "judge_b" ? r : undefined;
   })();
+  const friendlyRequestedRole =
+    requestedRole === "judge_a"
+      ? "Team A judge"
+      : requestedRole === "judge_b"
+        ? "Team B judge"
+        : requestedRole;
   const firedRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const requireClaim = useClaimGate();
@@ -107,7 +117,7 @@ export default function InviteAccept() {
         <Lock className="w-5 h-5 text-primary animate-pulse" />
       </div>
       <h2 className="font-display font-semibold text-2xl mb-2">
-        {requestedRole ? `Claiming the ${requestedRole} slot…` : "Joining the feud…"}
+        {requestedRole ? `Claiming the ${friendlyRequestedRole} slot…` : "Joining the feud…"}
       </h2>
       <p className="text-muted-foreground">Unlocking the kitchen door.</p>
     </div>

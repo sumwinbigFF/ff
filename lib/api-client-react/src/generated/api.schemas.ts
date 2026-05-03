@@ -179,10 +179,11 @@ export const TriRoleMyRole = {
   founder: "founder",
   partner: "partner",
   judge: "judge",
+  judge_b: "judge_b",
 } as const;
 
 /**
- * Tri-Role node for an Arena. A feud activates only once founder, partner, and judge are all populated.
+ * 2-Judge Tri-Role node for an Arena. Team A = Founder + Judge A. Team B = Partner + Judge B. A feud activates only when all four slots are populated.
  */
 export interface TriRole {
   /** @nullable */
@@ -193,12 +194,22 @@ export interface TriRole {
   partnerId: string | null;
   /** @nullable */
   partnerName: string | null;
-  /** @nullable */
+  /**
+   * Team A judge (picked by the Founder).
+   * @nullable
+   */
   judgeId: string | null;
   /** @nullable */
   judgeName: string | null;
   /**
-   * Timestamp the third role joined and the lifecycle clock started. Null while the Arena is still recruiting.
+   * Team B judge (picked by the Partner / Competitor).
+   * @nullable
+   */
+  judgeBId: string | null;
+  /** @nullable */
+  judgeBName: string | null;
+  /**
+   * Timestamp the fourth role joined and the lifecycle clock started. Null while the Arena is still recruiting.
    * @nullable
    */
   triRoleCompleteAt: string | null;
@@ -214,7 +225,10 @@ export interface TriRole {
   myRole: TriRoleMyRole;
   isFounder: boolean;
   isPartner: boolean;
+  /** True if requester is Judge A (Team A judge). */
   isJudge: boolean;
+  /** True if requester is Judge B (Team B judge). */
+  isJudgeB: boolean;
 }
 
 export interface ChallengeWithStats {
@@ -265,7 +279,7 @@ export interface SourceLinkWithChallenge {
 }
 
 /**
- * Tri-Role slot to claim. Omit to just unlock invite-cookie access without taking a role.
+ * Tri-Role slot to claim. `judge` is a back-compat alias for `judge_a` (Team A judge, picked by the Founder). `judge_b` is Team B's judge, picked by the Partner. Omit to just unlock invite-cookie access without taking a role.
  */
 export type AcceptInviteBodyRole =
   (typeof AcceptInviteBodyRole)[keyof typeof AcceptInviteBodyRole];
@@ -273,15 +287,17 @@ export type AcceptInviteBodyRole =
 export const AcceptInviteBodyRole = {
   partner: "partner",
   judge: "judge",
+  judge_a: "judge_a",
+  judge_b: "judge_b",
 } as const;
 
 export interface AcceptInviteBody {
-  /** Tri-Role slot to claim. Omit to just unlock invite-cookie access without taking a role. */
+  /** Tri-Role slot to claim. `judge` is a back-compat alias for `judge_a` (Team A judge, picked by the Founder). `judge_b` is Team B's judge, picked by the Partner. Omit to just unlock invite-cookie access without taking a role. */
   role?: AcceptInviteBodyRole;
 }
 
 /**
- * The role this user holds on the feud after this call (founder if they were already the founder).
+ * The role this user holds on the feud after this call (founder if they were already the founder). `judge` = Team A judge, `judge_b` = Team B judge.
  * @nullable
  */
 export type AcceptInviteResponseRole =
@@ -292,18 +308,19 @@ export const AcceptInviteResponseRole = {
   founder: "founder",
   partner: "partner",
   judge: "judge",
+  judge_b: "judge_b",
 } as const;
 
 export interface AcceptInviteResponse {
   challengeId: number;
   /**
-   * The role this user holds on the feud after this call (founder if they were already the founder).
+   * The role this user holds on the feud after this call (founder if they were already the founder). `judge` = Team A judge, `judge_b` = Team B judge.
    * @nullable
    */
   role: AcceptInviteResponseRole;
-  /** True if this call filled a previously-empty partner/judge slot. */
+  /** True if this call filled a previously-empty partner/judge_a/judge_b slot. */
   slotFilled: boolean;
-  /** True if filling this slot completed the Tri-Role and started the lifecycle clock. */
+  /** True if filling this slot completed the 4-slot Tri-Role (Founder + Partner + Judge A + Judge B) and started the lifecycle clock. */
   triRoleNowComplete: boolean;
 }
 

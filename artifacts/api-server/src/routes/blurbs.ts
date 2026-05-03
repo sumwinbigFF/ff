@@ -241,6 +241,7 @@ router.post("/blurbs/:id/vote", requireClaimed, async (req, res): Promise<void> 
     founderId: row.challenge.founderId,
     partnerId: row.challenge.partnerId,
     judgeId: row.challenge.judgeId,
+    judgeBId: row.challenge.judgeBId,
     triRoleCompleteAt: row.challenge.triRoleCompleteAt,
   })) {
     res.status(403).json({ error: "This is a private feud — invite required." });
@@ -292,6 +293,7 @@ router.delete("/blurbs/:id/vote", requireClaimed, async (req, res): Promise<void
     founderId: row.challenge.founderId,
     partnerId: row.challenge.partnerId,
     judgeId: row.challenge.judgeId,
+    judgeBId: row.challenge.judgeBId,
     triRoleCompleteAt: row.challenge.triRoleCompleteAt,
   })) {
     res.status(403).json({ error: "This is a private feud — invite required." });

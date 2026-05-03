@@ -922,8 +922,8 @@ components:
       properties:
         role:
           type: string
-          enum: [partner, judge]
-          description: Tri-Role slot to claim. Omit to just unlock invite-cookie access without taking a role.
+          enum: [partner, judge, judge_a, judge_b]
+          description: Tri-Role slot to claim. `judge` is a back-compat alias for `judge_a` (Team A judge, picked by the Founder). `judge_b` is Team B's judge, picked by the Partner. Omit to just unlock invite-cookie access without taking a role.
 
     AcceptInviteResponse:
       type: object
@@ -932,14 +932,14 @@ components:
           type: integer
         role:
           type: ["string", "null"]
-          enum: [founder, partner, judge, null]
-          description: The role this user holds on the feud after this call (founder if they were already the founder).
+          enum: [founder, partner, judge, judge_b, null]
+          description: The role this user holds on the feud after this call (founder if they were already the founder). `judge` = Team A judge, `judge_b` = Team B judge.
         slotFilled:
           type: boolean
-          description: True if this call filled a previously-empty partner/judge slot.
+          description: True if this call filled a previously-empty partner/judge_a/judge_b slot.
         triRoleNowComplete:
           type: boolean
-          description: True if filling this slot completed the Tri-Role and started the lifecycle clock.
+          description: True if filling this slot completed the 4-slot Tri-Role (Founder + Partner + Judge A + Judge B) and started the lifecycle clock.
       required:
         - challengeId
         - role
@@ -948,7 +948,7 @@ components:
 
     TriRole:
       type: object
-      description: Tri-Role node for an Arena. A feud activates only once founder, partner, and judge are all populated.
+      description: 2-Judge Tri-Role node for an Arena. Team A = Founder + Judge A. Team B = Partner + Judge B. A feud activates only when all four slots are populated.
       properties:
         founderId:
           type: ["string", "null"]
@@ -960,18 +960,24 @@ components:
           type: ["string", "null"]
         judgeId:
           type: ["string", "null"]
+          description: Team A judge (picked by the Founder).
         judgeName:
+          type: ["string", "null"]
+        judgeBId:
+          type: ["string", "null"]
+          description: Team B judge (picked by the Partner / Competitor).
+        judgeBName:
           type: ["string", "null"]
         triRoleCompleteAt:
           type: ["string", "null"]
           format: date-time
-          description: Timestamp the third role joined and the lifecycle clock started. Null while the Arena is still recruiting.
+          description: Timestamp the fourth role joined and the lifecycle clock started. Null while the Arena is still recruiting.
         arenaActivationTimeSec:
           type: ["integer", "null"]
           description: Seconds between Arena creation and Tri-Role completion. Used by the conversion tracker.
         myRole:
           type: ["string", "null"]
-          enum: [founder, partner, judge, null]
+          enum: [founder, partner, judge, judge_b, null]
           description: Server-computed role of the requesting session on this Arena.
         isFounder:
           type: boolean
@@ -979,6 +985,10 @@ components:
           type: boolean
         isJudge:
           type: boolean
+          description: True if requester is Judge A (Team A judge).
+        isJudgeB:
+          type: boolean
+          description: True if requester is Judge B (Team B judge).
       required:
         - founderId
         - founderName
@@ -986,12 +996,15 @@ components:
         - partnerName
         - judgeId
         - judgeName
+        - judgeBId
+        - judgeBName
         - triRoleCompleteAt
         - arenaActivationTimeSec
         - myRole
         - isFounder
         - isPartner
         - isJudge
+        - isJudgeB
 
     ChallengeWithStats:
       type: object

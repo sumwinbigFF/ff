@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import { db, challengesTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
-export type Role = "founder" | "partner" | "judge";
+export type Role = "founder" | "partner" | "judge" | "judge_b";
 
 export type AccessibleChallenge = {
   id: number;
@@ -11,6 +11,7 @@ export type AccessibleChallenge = {
   founderId: string | null;
   partnerId: string | null;
   judgeId: string | null;
+  judgeBId: string | null;
   triRoleCompleteAt: Date | null;
 };
 
@@ -31,11 +32,12 @@ export function setInviteCookie(res: Response, challengeId: number, token: strin
 }
 
 /** Returns the requester's Tri-Role slot on this challenge (or null). */
-export function getMyRole(c: Pick<AccessibleChallenge, "founderId" | "partnerId" | "judgeId">, userId: string | undefined): Role | null {
+export function getMyRole(c: Pick<AccessibleChallenge, "founderId" | "partnerId" | "judgeId" | "judgeBId">, userId: string | undefined): Role | null {
   if (!userId) return null;
   if (c.founderId && c.founderId === userId) return "founder";
   if (c.partnerId && c.partnerId === userId) return "partner";
   if (c.judgeId && c.judgeId === userId) return "judge";
+  if (c.judgeBId && c.judgeBId === userId) return "judge_b";
   return null;
 }
 
@@ -94,6 +96,7 @@ export async function loadAccessibleChallenge(
       founderId: challengesTable.founderId,
       partnerId: challengesTable.partnerId,
       judgeId: challengesTable.judgeId,
+      judgeBId: challengesTable.judgeBId,
       triRoleCompleteAt: challengesTable.triRoleCompleteAt,
     })
     .from(challengesTable)

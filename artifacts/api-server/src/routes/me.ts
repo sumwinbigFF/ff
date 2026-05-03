@@ -87,35 +87,48 @@ router.get("/me/battles", requireClaimed, async (req, res): Promise<void> => {
         eq(challengesTable.founderId, userId),
         eq(challengesTable.partnerId, userId),
         eq(challengesTable.judgeId, userId),
+        eq(challengesTable.judgeBId, userId),
       ),
     )
     .orderBy(desc(challengesTable.createdAt));
 
   const battles = rows.map((r) => {
     const c = r.challenges;
-    const role: "founder" | "partner" | "judge" =
-      c.founderId === userId ? "founder" : c.partnerId === userId ? "partner" : "judge";
+    const role: "founder" | "partner" | "judge" | "judge_b" =
+      c.founderId === userId
+        ? "founder"
+        : c.partnerId === userId
+          ? "partner"
+          : c.judgeId === userId
+            ? "judge"
+            : "judge_b";
     const isFounder = role === "founder";
+    const isPartner = role === "partner";
     const phase = computePhase(c.startAt, c.endAt, c.status, c.triRoleCompleteAt);
     const { prepEndAt, voteEndAt } = lifecycleDates(c.startAt, c.endAt);
 
-    // Compute the single primary action label per spec §2:
-    // pending → name the missing slot; prep → cook; voting → vote; outcome/closed → view.
+    // Compute the single primary action label per 2-Judge spec §2:
+    // Founder recruits Partner + Judge A. Partner recruits Judge B.
+    // Activation requires all four slots.
     let primaryLabel: string;
     let primaryHref: string;
     if (phase === "pending") {
       if (!c.partnerId && isFounder) {
         primaryLabel = "Assign Partner";
       } else if (!c.judgeId && isFounder) {
-        primaryLabel = "Assign Judge";
-      } else if (!c.partnerId || !c.judgeId) {
+        primaryLabel = "Assign Your Judge";
+      } else if (!c.judgeBId && isPartner) {
+        primaryLabel = "Assign Your Judge";
+      } else if (!c.judgeId || !c.judgeBId) {
+        primaryLabel = "Awaiting Both Judges";
+      } else if (!c.partnerId) {
         primaryLabel = "Awaiting Tri-Role";
       } else {
         primaryLabel = "Open arena";
       }
       primaryHref = `/challenges/${c.id}`;
     } else if (phase === "prep") {
-      primaryLabel = role === "judge" ? "Watch the cook" : "Submit your plate";
+      primaryLabel = role === "judge" || role === "judge_b" ? "Watch the cook" : "Submit your plate";
       primaryHref = `/challenges/${c.id}`;
     } else if (phase === "voting") {
       primaryLabel = "Vote in The Duel";
@@ -141,6 +154,7 @@ router.get("/me/battles", requireClaimed, async (req, res): Promise<void> => {
       inviteToken: isFounder ? c.inviteToken : null,
       partnerFilled: !!c.partnerId,
       judgeFilled: !!c.judgeId,
+      judgeBFilled: !!c.judgeBId,
       startAt: c.startAt,
       prepEndAt,
       voteEndAt,
@@ -162,6 +176,7 @@ router.get("/me/battles/count", requireClaimed, async (req, res): Promise<void> 
         eq(challengesTable.founderId, req.userId),
         eq(challengesTable.partnerId, req.userId),
         eq(challengesTable.judgeId, req.userId),
+        eq(challengesTable.judgeBId, req.userId),
       ),
     );
   res.json({ count: Number(count) || 0 });

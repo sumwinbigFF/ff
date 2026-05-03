@@ -41,11 +41,11 @@ function fmtShort(ms: number): string {
 function PhasePill({ c }: { c: ChallengeWithStats }) {
   const phase = c.phase as Phase;
   if (phase === "pending") {
-    const filled = [c.triRole.founderId, c.triRole.partnerId, c.triRole.judgeId].filter(Boolean).length;
+    const filled = [c.triRole.founderId, c.triRole.partnerId, c.triRole.judgeId, c.triRole.judgeBId].filter(Boolean).length;
     return (
       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-eyebrow text-[10px] shadow-sm bg-foreground/85 text-background">
         <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80 animate-pulse" />
-        Team {filled}/3
+        Team {filled}/4
       </span>
     );
   }

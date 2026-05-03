@@ -62,12 +62,14 @@ router.get("/source-links", async (req, res): Promise<void> => {
             OR ${challengesTable.founderId} = ${requesterUserId}
             OR ${challengesTable.partnerId} = ${requesterUserId}
             OR ${challengesTable.judgeId} = ${requesterUserId}
+            OR ${challengesTable.judgeBId} = ${requesterUserId}
           )
           AND (
             ${challengesTable.triRoleCompleteAt} IS NOT NULL
             OR ${challengesTable.founderId} = ${requesterUserId}
             OR ${challengesTable.partnerId} = ${requesterUserId}
             OR ${challengesTable.judgeId} = ${requesterUserId}
+            OR ${challengesTable.judgeBId} = ${requesterUserId}
           )
       )`,
     )
@@ -221,7 +223,7 @@ router.post("/source-links", requireClaimed, async (req, res): Promise<void> => 
     challenge.status,
     challenge.triRoleCompleteAt,
   );
-  const nameById = await fetchDisplayNames([challenge.founderId, challenge.partnerId, challenge.judgeId]);
+  const nameById = await fetchDisplayNames([challenge.founderId, challenge.partnerId, challenge.judgeId, challenge.judgeBId]);
   const triRole = buildTriRole(challenge, req.userId, nameById);
 
   res.status(201).json({
@@ -294,6 +296,7 @@ router.get("/source-links/:id", async (req, res): Promise<void> => {
       founderId: challengesTable.founderId,
       partnerId: challengesTable.partnerId,
       judgeId: challengesTable.judgeId,
+      judgeBId: challengesTable.judgeBId,
       triRoleCompleteAt: challengesTable.triRoleCompleteAt,
     })
     .from(challengesTable)
@@ -309,7 +312,7 @@ router.get("/source-links/:id", async (req, res): Promise<void> => {
         // pending feuds.
         return (
           !!req.userId &&
-          (c.founderId === req.userId || c.partnerId === req.userId || c.judgeId === req.userId)
+          (c.founderId === req.userId || c.partnerId === req.userId || c.judgeId === req.userId || c.judgeBId === req.userId)
         );
       });
   if (!accessible) {

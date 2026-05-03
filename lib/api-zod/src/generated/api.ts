@@ -194,13 +194,21 @@ export const ListChallengesResponseItem = zod.object({
       founderName: zod.string().nullable(),
       partnerId: zod.string().nullable(),
       partnerName: zod.string().nullable(),
-      judgeId: zod.string().nullable(),
+      judgeId: zod
+        .string()
+        .nullable()
+        .describe("Team A judge (picked by the Founder)."),
       judgeName: zod.string().nullable(),
+      judgeBId: zod
+        .string()
+        .nullable()
+        .describe("Team B judge (picked by the Partner \/ Competitor)."),
+      judgeBName: zod.string().nullable(),
       triRoleCompleteAt: zod.coerce
         .date()
         .nullable()
         .describe(
-          "Timestamp the third role joined and the lifecycle clock started. Null while the Arena is still recruiting.",
+          "Timestamp the fourth role joined and the lifecycle clock started. Null while the Arena is still recruiting.",
         ),
       arenaActivationTimeSec: zod
         .number()
@@ -213,6 +221,7 @@ export const ListChallengesResponseItem = zod.object({
           zod.literal("founder"),
           zod.literal("partner"),
           zod.literal("judge"),
+          zod.literal("judge_b"),
           zod.literal(null),
         ])
         .nullable()
@@ -221,10 +230,15 @@ export const ListChallengesResponseItem = zod.object({
         ),
       isFounder: zod.boolean(),
       isPartner: zod.boolean(),
-      isJudge: zod.boolean(),
+      isJudge: zod
+        .boolean()
+        .describe("True if requester is Judge A (Team A judge)."),
+      isJudgeB: zod
+        .boolean()
+        .describe("True if requester is Judge B (Team B judge)."),
     })
     .describe(
-      "Tri-Role node for an Arena. A feud activates only once founder, partner, and judge are all populated.",
+      "2-Judge Tri-Role node for an Arena. Team A = Founder + Judge A. Team B = Partner + Judge B. A feud activates only when all four slots are populated.",
     ),
   sponsorName: zod.string().nullable(),
   sponsorUrl: zod.string().nullable(),
@@ -298,13 +312,21 @@ export const ListActiveChallengesResponseItem = zod.object({
       founderName: zod.string().nullable(),
       partnerId: zod.string().nullable(),
       partnerName: zod.string().nullable(),
-      judgeId: zod.string().nullable(),
+      judgeId: zod
+        .string()
+        .nullable()
+        .describe("Team A judge (picked by the Founder)."),
       judgeName: zod.string().nullable(),
+      judgeBId: zod
+        .string()
+        .nullable()
+        .describe("Team B judge (picked by the Partner \/ Competitor)."),
+      judgeBName: zod.string().nullable(),
       triRoleCompleteAt: zod.coerce
         .date()
         .nullable()
         .describe(
-          "Timestamp the third role joined and the lifecycle clock started. Null while the Arena is still recruiting.",
+          "Timestamp the fourth role joined and the lifecycle clock started. Null while the Arena is still recruiting.",
         ),
       arenaActivationTimeSec: zod
         .number()
@@ -317,6 +339,7 @@ export const ListActiveChallengesResponseItem = zod.object({
           zod.literal("founder"),
           zod.literal("partner"),
           zod.literal("judge"),
+          zod.literal("judge_b"),
           zod.literal(null),
         ])
         .nullable()
@@ -325,10 +348,15 @@ export const ListActiveChallengesResponseItem = zod.object({
         ),
       isFounder: zod.boolean(),
       isPartner: zod.boolean(),
-      isJudge: zod.boolean(),
+      isJudge: zod
+        .boolean()
+        .describe("True if requester is Judge A (Team A judge)."),
+      isJudgeB: zod
+        .boolean()
+        .describe("True if requester is Judge B (Team B judge)."),
     })
     .describe(
-      "Tri-Role node for an Arena. A feud activates only once founder, partner, and judge are all populated.",
+      "2-Judge Tri-Role node for an Arena. Team A = Founder + Judge A. Team B = Partner + Judge B. A feud activates only when all four slots are populated.",
     ),
   sponsorName: zod.string().nullable(),
   sponsorUrl: zod.string().nullable(),
@@ -441,13 +469,21 @@ export const GetChallengeResponse = zod.object({
       founderName: zod.string().nullable(),
       partnerId: zod.string().nullable(),
       partnerName: zod.string().nullable(),
-      judgeId: zod.string().nullable(),
+      judgeId: zod
+        .string()
+        .nullable()
+        .describe("Team A judge (picked by the Founder)."),
       judgeName: zod.string().nullable(),
+      judgeBId: zod
+        .string()
+        .nullable()
+        .describe("Team B judge (picked by the Partner \/ Competitor)."),
+      judgeBName: zod.string().nullable(),
       triRoleCompleteAt: zod.coerce
         .date()
         .nullable()
         .describe(
-          "Timestamp the third role joined and the lifecycle clock started. Null while the Arena is still recruiting.",
+          "Timestamp the fourth role joined and the lifecycle clock started. Null while the Arena is still recruiting.",
         ),
       arenaActivationTimeSec: zod
         .number()
@@ -460,6 +496,7 @@ export const GetChallengeResponse = zod.object({
           zod.literal("founder"),
           zod.literal("partner"),
           zod.literal("judge"),
+          zod.literal("judge_b"),
           zod.literal(null),
         ])
         .nullable()
@@ -468,10 +505,15 @@ export const GetChallengeResponse = zod.object({
         ),
       isFounder: zod.boolean(),
       isPartner: zod.boolean(),
-      isJudge: zod.boolean(),
+      isJudge: zod
+        .boolean()
+        .describe("True if requester is Judge A (Team A judge)."),
+      isJudgeB: zod
+        .boolean()
+        .describe("True if requester is Judge B (Team B judge)."),
     })
     .describe(
-      "Tri-Role node for an Arena. A feud activates only once founder, partner, and judge are all populated.",
+      "2-Judge Tri-Role node for an Arena. Team A = Founder + Judge A. Team B = Partner + Judge B. A feud activates only when all four slots are populated.",
     ),
   sponsorName: zod.string().nullable(),
   sponsorUrl: zod.string().nullable(),
@@ -544,10 +586,10 @@ export const AcceptInviteParams = zod.object({
 
 export const AcceptInviteBody = zod.object({
   role: zod
-    .enum(["partner", "judge"])
+    .enum(["partner", "judge", "judge_a", "judge_b"])
     .optional()
     .describe(
-      "Tri-Role slot to claim. Omit to just unlock invite-cookie access without taking a role.",
+      "Tri-Role slot to claim. `judge` is a back-compat alias for `judge_a` (Team A judge, picked by the Founder). `judge_b` is Team B's judge, picked by the Partner. Omit to just unlock invite-cookie access without taking a role.",
     ),
 });
 
@@ -558,21 +600,22 @@ export const AcceptInviteResponse = zod.object({
       zod.literal("founder"),
       zod.literal("partner"),
       zod.literal("judge"),
+      zod.literal("judge_b"),
       zod.literal(null),
     ])
     .nullable()
     .describe(
-      "The role this user holds on the feud after this call (founder if they were already the founder).",
+      "The role this user holds on the feud after this call (founder if they were already the founder). `judge` = Team A judge, `judge_b` = Team B judge.",
     ),
   slotFilled: zod
     .boolean()
     .describe(
-      "True if this call filled a previously-empty partner\/judge slot.",
+      "True if this call filled a previously-empty partner\/judge_a\/judge_b slot.",
     ),
   triRoleNowComplete: zod
     .boolean()
     .describe(
-      "True if filling this slot completed the Tri-Role and started the lifecycle clock.",
+      "True if filling this slot completed the 4-slot Tri-Role (Founder + Partner + Judge A + Judge B) and started the lifecycle clock.",
     ),
 });
 

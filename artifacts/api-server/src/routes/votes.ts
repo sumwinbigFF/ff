@@ -33,6 +33,7 @@ router.post("/submissions/:submissionId/vote", requireClaimed, async (req, res):
     founderId: row.challenge.founderId,
     partnerId: row.challenge.partnerId,
     judgeId: row.challenge.judgeId,
+    judgeBId: row.challenge.judgeBId,
     triRoleCompleteAt: row.challenge.triRoleCompleteAt,
   })) {
     res.status(403).json({ error: "This is a private feud — invite required." });

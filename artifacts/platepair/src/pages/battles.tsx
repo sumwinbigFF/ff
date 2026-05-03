@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 
 type Phase = "pending" | "prep" | "voting" | "outcome" | "closed";
-type Role = "founder" | "partner" | "judge";
+type Role = "founder" | "partner" | "judge" | "judge_b";
 
 type Battle = {
   id: number;
@@ -25,6 +25,7 @@ type Battle = {
   inviteToken: string | null;
   partnerFilled: boolean;
   judgeFilled: boolean;
+  judgeBFilled: boolean;
   startAt: string;
   prepEndAt: string;
   voteEndAt: string;
@@ -38,8 +39,9 @@ const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 function roleMeta(role: Role) {
   switch (role) {
     case "founder": return { Icon: Crown, label: "Founder", tone: "text-primary bg-primary/10" };
-    case "partner": return { Icon: ChefHat, label: "Partner", tone: "text-accent bg-accent/15" };
-    case "judge":   return { Icon: Scale, label: "Judge", tone: "text-amber-700 bg-amber-500/15" };
+    case "partner": return { Icon: ChefHat, label: "Competitor", tone: "text-accent bg-accent/15" };
+    case "judge":   return { Icon: Scale, label: "Judge A", tone: "text-amber-700 bg-amber-500/15" };
+    case "judge_b": return { Icon: Scale, label: "Judge B", tone: "text-amber-700 bg-amber-500/15" };
   }
 }
 
@@ -63,9 +65,15 @@ function phaseLabel(phase: Phase) {
   }
 }
 
-function buildRoleInviteUrl(token: string, role: "partner" | "judge"): string {
+type InviteRole = "partner" | "judge_a" | "judge_b";
+
+function buildRoleInviteUrl(token: string, role: InviteRole): string {
   if (typeof window === "undefined") return "";
   return `${window.location.origin}${import.meta.env.BASE_URL}invite/${token}?role=${role}`;
+}
+
+function inviteRoleLabel(role: InviteRole): string {
+  return role === "partner" ? "Competitor" : role === "judge_a" ? "Judge A" : "Judge B";
 }
 
 function BattleRow({ b }: { b: Battle }) {
@@ -73,28 +81,39 @@ function BattleRow({ b }: { b: Battle }) {
   const meta = roleMeta(b.role);
   const Icon = meta.Icon;
 
-  // PDF spec §2: when the missing slot is named, the primary tile must
-  // share the role-tagged URL directly (one tap away from filling it).
-  const missingRole: "partner" | "judge" | null =
-    b.phase === "pending" && b.role === "founder" && b.inviteToken
-      ? !b.partnerFilled ? "partner" : !b.judgeFilled ? "judge" : null
-      : null;
+  // 2-Judge spec §2: name the missing slot. Founders own partner + judge_a.
+  // The Partner (Competitor) owns judge_b. We surface the tile only when the
+  // viewer is the responsible recruiter for that slot.
+  const missingRole: InviteRole | null = (() => {
+    if (b.phase !== "pending" || !b.inviteToken) return null;
+    if (b.role === "founder") {
+      if (!b.partnerFilled) return "partner";
+      if (!b.judgeFilled) return "judge_a";
+      return null;
+    }
+    if (b.role === "partner" && !b.judgeBFilled) return "judge_b";
+    return null;
+  })();
 
   async function handleAssign() {
     if (!missingRole || !b.inviteToken) return;
     const url = buildRoleInviteUrl(b.inviteToken, missingRole);
-    const message = missingRole === "partner"
-      ? `Pull up — I just opened a FineFeud Arena ("${b.title}") and need a worthy cook to face me. ${url}`
-      : `I need an unbiased judge for my FineFeud Arena ("${b.title}"). One tap, you crown the winner. ${url}`;
+    const message =
+      missingRole === "partner"
+        ? `Pull up — I just opened a FineFeud Arena ("${b.title}") and need a worthy cook to face me. ${url}`
+        : missingRole === "judge_a"
+          ? `I'm in a FineFeud Arena ("${b.title}") and I need YOU as MY judge for Team A. One tap, you protect our side. ${url}`
+          : `I'm in a FineFeud Arena ("${b.title}") and I need YOU as MY judge for Team B. Fair-play, no bias — one tap. ${url}`;
+    const label = inviteRoleLabel(missingRole);
     try {
       if (typeof navigator !== "undefined" && navigator.share) {
-        await navigator.share({ title: `Join my Arena as ${missingRole}`, text: message, url });
+        await navigator.share({ title: `Join my Arena as ${label}`, text: message, url });
         return;
       }
       if (typeof navigator !== "undefined" && navigator.clipboard) {
         await navigator.clipboard.writeText(message);
         toast({
-          title: missingRole === "partner" ? "Partner invite copied" : "Judge invite copied",
+          title: `${label} invite copied`,
           description: "Pre-written message + link is on your clipboard — paste it anywhere.",
         });
         return;
@@ -151,9 +170,10 @@ function BattleRow({ b }: { b: Battle }) {
           </Link>
           {b.phase === "pending" && (
             <p className="text-xs text-muted-foreground">
-              Tri-Role: {[true, b.partnerFilled, b.judgeFilled].filter(Boolean).length}/3 filled
-              {!b.partnerFilled && " · Partner open"}
-              {!b.judgeFilled && " · Judge open"}
+              Tri-Role: {[true, b.partnerFilled, b.judgeFilled, b.judgeBFilled].filter(Boolean).length}/4 filled
+              {!b.partnerFilled && " · Competitor open"}
+              {!b.judgeFilled && " · Judge A open"}
+              {!b.judgeBFilled && " · Judge B open"}
             </p>
           )}
         </div>
@@ -284,7 +304,9 @@ export default function BattlesPage() {
   // founder bubble to the very top (the "Assign Judge / Assign Partner"
   // primary tile is the whole point of the dashboard).
   const needsAction = battles.filter((b) =>
-    b.phase === "pending" && b.role === "founder" && (!b.partnerFilled || !b.judgeFilled),
+    b.phase === "pending" &&
+    ((b.role === "founder" && (!b.partnerFilled || !b.judgeFilled)) ||
+      (b.role === "partner" && !b.judgeBFilled)),
   );
   const live = battles.filter((b) =>
     !needsAction.includes(b) && (b.phase === "prep" || b.phase === "voting" || b.phase === "outcome"),

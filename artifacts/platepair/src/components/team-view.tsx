@@ -6,28 +6,33 @@ import { useToast } from "@/hooks/use-toast";
 import type { TriRole } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 
-type Slot = "founder" | "partner" | "judge";
+type Slot = "founder" | "partner" | "judge_a" | "judge_b";
+type InviteRole = "partner" | "judge_a" | "judge_b";
 
 const SLOT_META: Record<Slot, { label: string; tagline: string; Icon: typeof Crown }> = {
-  founder: { label: "Founder", tagline: "Built the Arena", Icon: Crown },
-  partner: { label: "Partner", tagline: "Cooks against the Founder", Icon: ChefHat },
-  judge: { label: "Judge", tagline: "Calls the winner", Icon: Scale },
+  founder: { label: "Founder", tagline: "Built the Arena (Team A)", Icon: Crown },
+  partner: { label: "Competitor", tagline: "Cooks against the Founder (Team B)", Icon: ChefHat },
+  judge_a: { label: "Judge A", tagline: "Team A's judge — picked by the Founder", Icon: Scale },
+  judge_b: { label: "Judge B", tagline: "Team B's judge — picked by the Competitor", Icon: Scale },
 };
 
-function buildInviteUrl(token: string, role: "partner" | "judge"): string {
+function buildInviteUrl(token: string, role: InviteRole): string {
   if (typeof window === "undefined") return "";
   return `${window.location.origin}${import.meta.env.BASE_URL}invite/${token}?role=${role}`;
 }
 
-// PDF spec §5: "surface a 'Get Partner' or 'Get Judge' button with a
-// pre-written, fun invite message." We package the URL with copy that's ready
-// to paste into iMessage / WhatsApp / DMs so the founder doesn't have to think.
-function buildInviteMessage(url: string, role: "partner" | "judge", arenaTitle?: string): string {
+// 2-Judge spec §4: each side surfaces "Invite My Competitor" and "Invite My
+// Judge". The pre-written copy is tailored per slot so the founder/partner
+// doesn't have to think when paste-bombing it into iMessage / WhatsApp / DMs.
+function buildInviteMessage(url: string, role: InviteRole, arenaTitle?: string): string {
   const dish = arenaTitle?.trim() ? ` — "${arenaTitle.trim()}"` : "";
   if (role === "partner") {
     return `🔥 Pull up — I just opened a FineFeud Arena${dish} and I need a worthy cook to face off against me. You in? ${url}`;
   }
-  return `⚖️ I need an unbiased judge for my FineFeud Arena${dish}. One tap, you crown the winner. Got you? ${url}`;
+  if (role === "judge_a") {
+    return `⚖️ I'm in a FineFeud Arena${dish} and I need YOU as MY judge — you've got my back, right? One tap, you protect Team A. ${url}`;
+  }
+  return `⚖️ I'm in a FineFeud Arena${dish} and I need YOU as MY judge for Team B — fair-play, no bias. One tap, you protect our side. ${url}`;
 }
 
 function SlotCard({
@@ -52,9 +57,6 @@ function SlotCard({
   async function copyLink() {
     if (!inviteUrl || !inviteMessage) return;
     try {
-      // Native share: hand over the pre-written message + url so the user can
-      // pick any app and the body is already written. iOS share sheet picks
-      // text+url cleanly; Android composes them in supported apps.
       if (typeof navigator !== "undefined" && navigator.share) {
         await navigator.share({
           title: `Join my Arena as ${meta.label}`,
@@ -74,7 +76,6 @@ function SlotCard({
         return;
       }
     } catch {
-      // user cancelled share — silent
       return;
     }
     toast({ title: "Copy this link", description: inviteUrl });
@@ -120,9 +121,7 @@ function SlotCard({
         </div>
       ) : (
         <div className="flex-1 flex flex-col justify-between gap-3">
-          <p className="text-sm text-muted-foreground leading-snug">
-            {meta.tagline}. Send the role-tagged link to lock in your {meta.label.toLowerCase()}.
-          </p>
+          <p className="text-sm text-muted-foreground leading-snug">{meta.tagline}</p>
           {inviteUrl && inviteMessage ? (
             <div className="space-y-2">
               <div
@@ -154,7 +153,7 @@ function SlotCard({
             </div>
           ) : (
             <p className="text-xs text-muted-foreground italic">
-              Only the Founder can share invite links for this Arena.
+              Only the {slot === "judge_b" ? "Competitor" : "Founder"} can share this invite link.
             </p>
           )}
         </div>
@@ -164,10 +163,12 @@ function SlotCard({
 }
 
 /**
- * Tri-Role panel. Drives recruitment for the three slots that gate Arena
- * activation. Founders get role-tagged share URLs for the empty slots; non-
- * founders see the slots in read-only mode (their access is what triggered
- * the page render in the first place — they don't need an invite link).
+ * 2-Judge Tri-Role panel. Drives recruitment for the FOUR slots that gate
+ * Arena activation:
+ *   • Team A = Founder + Judge A   (Founder picks Judge A)
+ *   • Team B = Competitor + Judge B (Competitor picks Judge B)
+ * Founders share invite links for partner + judge_a. Once the partner joins,
+ * THEY share the judge_b invite link from this same panel.
  */
 export function TeamView({
   triRole,
@@ -180,15 +181,20 @@ export function TeamView({
   arenaTitle?: string;
   className?: string;
 }) {
-  const slotsFilled = [triRole.founderId, triRole.partnerId, triRole.judgeId].filter(Boolean).length;
-  const isComplete = slotsFilled === 3;
-  // PDF spec §5: "Battle Pulse indicator at the top of the Arena page that
-  // fills up as the Tri-Role is populated." Three segments, one per slot,
-  // animated fill so the founder gets visual feedback as friends accept.
+  const slotsFilled = [
+    triRole.founderId,
+    triRole.partnerId,
+    triRole.judgeId,
+    triRole.judgeBId,
+  ].filter(Boolean).length;
+  const isComplete = slotsFilled === 4;
+
+  // 4-segment Battle Pulse. Two segments per team so the visual stays balanced.
   const pulseSlots: Array<{ key: Slot; filled: boolean }> = [
     { key: "founder", filled: !!triRole.founderId },
+    { key: "judge_a", filled: !!triRole.judgeId },
     { key: "partner", filled: !!triRole.partnerId },
-    { key: "judge", filled: !!triRole.judgeId },
+    { key: "judge_b", filled: !!triRole.judgeBId },
   ];
 
   return (
@@ -201,16 +207,16 @@ export function TeamView({
         <div>
           <p className="font-eyebrow text-[11px] text-primary inline-flex items-center gap-2 mb-1.5">
             <Sparkles className="w-3 h-3" />
-            {isComplete ? "Tri-Role complete" : "Recruiting the Tri-Role"}
+            {isComplete ? "Tri-Role complete" : "Recruiting Team A vs Team B"}
           </p>
           <h2 className="font-display font-semibold text-2xl tracking-tight">
             {isComplete
-              ? "Team locked in. The clock is running."
-              : "Lock in your Partner & Judge to start the cook-off."}
+              ? "Both teams locked in. The clock is running."
+              : "Lock in Competitor & both Judges to start the cook-off."}
           </h2>
-          {!isComplete && triRole.isFounder && (
+          {!isComplete && (
             <p className="text-sm text-muted-foreground mt-1">
-              Share each role&rsquo;s invite link with one friend. The 144-hour lifecycle starts the moment all three slots are filled.
+              Each team picks its own judge — no bias, fair-play feud. The 144-hour lifecycle starts the moment all four slots are filled.
             </p>
           )}
         </div>
@@ -218,14 +224,14 @@ export function TeamView({
           data-testid="team-progress"
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 text-primary font-eyebrow text-[11px]"
         >
-          Battle Pulse {slotsFilled}/3
+          Battle Pulse {slotsFilled}/4
         </span>
       </div>
 
       <div
         data-testid="battle-pulse"
         data-slots-filled={slotsFilled}
-        aria-label={`Battle Pulse: ${slotsFilled} of 3 roles filled`}
+        aria-label={`Battle Pulse: ${slotsFilled} of 4 roles filled`}
         className="flex gap-1.5"
       >
         {pulseSlots.map((seg) => (
@@ -241,43 +247,75 @@ export function TeamView({
         ))}
       </div>
 
-      <div className="grid sm:grid-cols-3 gap-4">
-        <SlotCard
-          slot="founder"
-          filledName={triRole.founderName}
-          isMe={triRole.isFounder}
-          inviteUrl={null}
-          inviteMessage={null}
+      {/* 2-Judge spec §4: balanced layout — Team A (Founder + Judge A) vs Team B (Competitor + Judge B). */}
+      <div className="grid md:grid-cols-2 gap-4">
+        <TeamColumn
+          label="Team A"
+          subtitle="Founder + their judge"
+          slots={[
+            <SlotCard
+              key="founder"
+              slot="founder"
+              filledName={triRole.founderName}
+              isMe={triRole.isFounder}
+              inviteUrl={null}
+              inviteMessage={null}
+            />,
+            <SlotCard
+              key="judge_a"
+              slot="judge_a"
+              filledName={triRole.judgeName}
+              isMe={triRole.isJudge}
+              inviteUrl={
+                !triRole.judgeId && triRole.isFounder && inviteToken
+                  ? buildInviteUrl(inviteToken, "judge_a")
+                  : null
+              }
+              inviteMessage={
+                !triRole.judgeId && triRole.isFounder && inviteToken
+                  ? buildInviteMessage(buildInviteUrl(inviteToken, "judge_a"), "judge_a", arenaTitle)
+                  : null
+              }
+            />,
+          ]}
         />
-        <SlotCard
-          slot="partner"
-          filledName={triRole.partnerName}
-          isMe={triRole.isPartner}
-          inviteUrl={
-            !triRole.partnerId && triRole.isFounder && inviteToken
-              ? buildInviteUrl(inviteToken, "partner")
-              : null
-          }
-          inviteMessage={
-            !triRole.partnerId && triRole.isFounder && inviteToken
-              ? buildInviteMessage(buildInviteUrl(inviteToken, "partner"), "partner", arenaTitle)
-              : null
-          }
-        />
-        <SlotCard
-          slot="judge"
-          filledName={triRole.judgeName}
-          isMe={triRole.isJudge}
-          inviteUrl={
-            !triRole.judgeId && triRole.isFounder && inviteToken
-              ? buildInviteUrl(inviteToken, "judge")
-              : null
-          }
-          inviteMessage={
-            !triRole.judgeId && triRole.isFounder && inviteToken
-              ? buildInviteMessage(buildInviteUrl(inviteToken, "judge"), "judge", arenaTitle)
-              : null
-          }
+        <TeamColumn
+          label="Team B"
+          subtitle="Competitor + their judge"
+          slots={[
+            <SlotCard
+              key="partner"
+              slot="partner"
+              filledName={triRole.partnerName}
+              isMe={triRole.isPartner}
+              inviteUrl={
+                !triRole.partnerId && triRole.isFounder && inviteToken
+                  ? buildInviteUrl(inviteToken, "partner")
+                  : null
+              }
+              inviteMessage={
+                !triRole.partnerId && triRole.isFounder && inviteToken
+                  ? buildInviteMessage(buildInviteUrl(inviteToken, "partner"), "partner", arenaTitle)
+                  : null
+              }
+            />,
+            <SlotCard
+              key="judge_b"
+              slot="judge_b"
+              filledName={triRole.judgeBName}
+              isMe={triRole.isJudgeB}
+              inviteUrl={
+                !triRole.judgeBId && triRole.isPartner && inviteToken
+                  ? buildInviteUrl(inviteToken, "judge_b")
+                  : null
+              }
+              inviteMessage={
+                !triRole.judgeBId && triRole.isPartner && inviteToken
+                  ? buildInviteMessage(buildInviteUrl(inviteToken, "judge_b"), "judge_b", arenaTitle)
+                  : null
+              }
+            />,
+          ]}
         />
       </div>
 
@@ -293,5 +331,25 @@ export function TeamView({
         </div>
       )}
     </section>
+  );
+}
+
+function TeamColumn({
+  label,
+  subtitle,
+  slots,
+}: {
+  label: string;
+  subtitle: string;
+  slots: React.ReactNode[];
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="flex items-baseline justify-between">
+        <h3 className="font-display font-semibold text-sm tracking-tight">{label}</h3>
+        <span className="font-eyebrow text-[10px] text-muted-foreground">{subtitle}</span>
+      </div>
+      <div className="space-y-3">{slots}</div>
+    </div>
   );
 }
