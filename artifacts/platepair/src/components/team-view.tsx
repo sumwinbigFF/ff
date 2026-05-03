@@ -152,9 +152,11 @@ function SlotCard({
               </div>
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground italic">
-              Only the {slot === "judge_b" ? "Competitor" : "Founder"} can share this invite link.
-            </p>
+            // PDF#2 §2 — no dead-end buttons. The recruiter for this slot
+            // (Founder for partner/judge_a, Competitor for judge_b) is the
+            // only one who holds the invite link. Everyone else gets an
+            // actionable "Nudge them" button instead of a dead-end note.
+            <NudgeButton slot={slot} />
           )}
         </div>
       )}
@@ -331,6 +333,62 @@ export function TeamView({
         </div>
       )}
     </section>
+  );
+}
+
+// PDF#2 §2 — turns the dead-end "Only X can share" note into an
+// actionable nudge. Anyone can copy a pre-written DM asking the
+// responsible recruiter to send the invite link from their device.
+function NudgeButton({ slot }: { slot: Slot }) {
+  const { toast } = useToast();
+  const [nudged, setNudged] = useState(false);
+  const recruiter = slot === "judge_b" ? "Competitor" : "Founder";
+  const meta = SLOT_META[slot];
+  const message =
+    slot === "judge_b"
+      ? `Hey — our FineFeud Arena needs a Judge B and only YOU (the Competitor) can send that invite link. Hit "Get Judge B" in the team panel and forward it to your judge. The clock starts the second all 4 slots fill. 🔥`
+      : `Hey — our FineFeud Arena is waiting on the ${meta.label} invite, and only YOU (the Founder) can send the link. Open the team panel, hit "Get ${meta.label}", and forward it. The 144-hour cook-off starts the second all 4 slots fill. 🔥`;
+
+  async function nudge() {
+    try {
+      if (typeof navigator !== "undefined" && navigator.share) {
+        await navigator.share({ title: `Nudge the ${recruiter}`, text: message });
+        setNudged(true);
+        setTimeout(() => setNudged(false), 1500);
+        return;
+      }
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(message);
+        setNudged(true);
+        setTimeout(() => setNudged(false), 1500);
+        toast({
+          title: `Nudge copied`,
+          description: `Paste it to the ${recruiter} so they send the ${meta.label} invite.`,
+        });
+        return;
+      }
+    } catch {
+      return;
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-muted-foreground leading-snug">
+        Only the <span className="font-semibold text-foreground">{recruiter}</span> can share this invite — nudge them so the Arena unlocks.
+      </p>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={nudge}
+        className="w-full rounded-xl gap-1.5 h-10"
+        data-testid={`button-nudge-${slot}`}
+      >
+        {nudged ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
+        {nudged ? "Nudge sent" : `Nudge the ${recruiter}`}
+      </Button>
+    </div>
   );
 }
 

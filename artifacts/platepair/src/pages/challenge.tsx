@@ -307,9 +307,27 @@ function SubmitDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="font-display flex items-center gap-2">
+      <DialogContent
+        className={cn(
+          "p-0 gap-0 overflow-hidden",
+          // Mobile-first: bottom-sheet pattern (one-handed thumb reach).
+          // The form scrolls inside the body section; the footer is fixed.
+          "max-w-full sm:max-w-lg",
+          "h-[92dvh] sm:h-auto sm:max-h-[90vh]",
+          "rounded-t-3xl sm:rounded-2xl rounded-b-none sm:rounded-b-2xl",
+          "fixed bottom-0 left-0 right-0 translate-y-0 translate-x-0 top-auto",
+          "sm:fixed sm:left-[50%] sm:top-[50%] sm:bottom-auto sm:right-auto sm:translate-x-[-50%] sm:translate-y-[-50%]",
+          // Neutralize base DialogContent's center-zoom animation on mobile,
+          // run pure bottom-sheet slide; restore center motion on sm+.
+          "max-sm:!zoom-in-100 max-sm:!zoom-out-100 max-sm:data-[state=open]:!slide-in-from-left-0 max-sm:data-[state=open]:!slide-in-from-top-0 max-sm:data-[state=closed]:!slide-out-to-left-0 max-sm:data-[state=closed]:!slide-out-to-top-0",
+          "max-sm:data-[state=open]:!slide-in-from-bottom max-sm:data-[state=closed]:!slide-out-to-bottom",
+          "flex flex-col",
+        )}
+      >
+        {/* Mobile drag-handle affordance (purely visual). */}
+        <div className="sm:hidden mx-auto mt-2 h-1.5 w-12 rounded-full bg-muted-foreground/20" aria-hidden="true" />
+        <DialogHeader className="px-5 sm:px-6 pt-3 sm:pt-6 pb-2 text-left">
+          <DialogTitle className="font-display flex items-center gap-2 text-xl">
             {isJudge ? <><Gavel className="w-5 h-5 text-accent" /> Submit your verdict</> : "Submit your plate"}
           </DialogTitle>
           <DialogDescription>
@@ -319,7 +337,11 @@ function SubmitDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-5 pt-2">
+        <form
+          onSubmit={handleSubmit}
+          className="flex-1 flex flex-col min-h-0"
+        >
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 pb-4 space-y-5">
           {/* Submission Quality bar — live-mirrors the server scoring math */}
           <div className="rounded-xl border border-border bg-secondary/30 p-3 space-y-2">
             <div className="flex items-center justify-between text-xs">
@@ -427,15 +449,22 @@ function SubmitDialog({
             </div>
           )}
 
-          <DialogFooter>
-            <Button type="submit" disabled={create.isPending || !canSubmit} className="font-semibold rounded-xl gap-2">
+          </div>
+          {/* Sticky footer — thumb-reachable on mobile, full-width CTA. */}
+          <div className="border-t border-border bg-background/95 backdrop-blur px-5 sm:px-6 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
+            <Button
+              type="submit"
+              disabled={create.isPending || !canSubmit}
+              className="w-full h-12 font-semibold rounded-xl gap-2"
+              data-testid="button-submit-plate"
+            >
               {create.isPending
                 ? "Submitting…"
                 : isJudge
                   ? <><Gavel className="w-4 h-4" /> Lock in verdict ({quality} pts)</>
                   : <><Hand className="w-4 h-4" /> Submit plate ({quality} pts)</>}
             </Button>
-          </DialogFooter>
+          </div>
         </form>
       </DialogContent>
     </Dialog>

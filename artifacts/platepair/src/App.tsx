@@ -5,6 +5,7 @@ import { ClerkProvider, SignIn, SignUp, AuthenticateWithRedirectCallback } from 
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Navbar } from "@/components/layout/navbar";
+import { MobileTabBar } from "@/components/layout/mobile-tabbar";
 import { I18nProvider } from "@/lib/i18n";
 import { ClaimGateProvider } from "@/components/claim-gate";
 import Home from "@/pages/home";
@@ -84,7 +85,9 @@ function Router() {
   return (
     <div className="flex flex-col min-h-[100dvh]">
       <Navbar />
-      <main className="flex-1">
+      {/* pb-24 leaves clearance for the mobile bottom tab-bar
+          (4-destination IA per PDF#1 §2). Desktop drops the padding. */}
+      <main className="flex-1 pb-24 md:pb-0">
         <Switch>
           <Route path="/" component={Home} />
           <Route path="/feed" component={FeedPage} />
@@ -101,6 +104,7 @@ function Router() {
           <Route component={NotFound} />
         </Switch>
       </main>
+      <MobileTabBar />
     </div>
   );
 }
