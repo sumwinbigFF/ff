@@ -10,6 +10,7 @@ import {
   getListChallengesQueryKey,
   type ChallengeWithStats,
   type Category,
+  ApiError,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +22,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import { useClaimGate } from "@/components/claim-gate";
 import {
   Send, Plus, ChefHat, Link as LinkIcon, Music2, Instagram, Youtube, Facebook, Globe,
@@ -230,8 +232,46 @@ export default function Home() {
         });
         setLocation(`/challenges/${resp.challenge.id}`);
       },
-      onError: () => {
-        toast({ title: "Could not create challenge", description: "Check the link and try again.", variant: "destructive" });
+      onError: (err) => {
+        // Surface the server's actual reason instead of the old generic
+        // "Check the link" message. Free-tier weekly cap (402) and
+        // moderation/platform rejection (400) both ship a useful
+        // `error` string + optional `upgradePrompt` flag — propagate
+        // both so users know whether to fix the link, upgrade, or wait
+        // out the 7-day cap.
+        const data =
+          err instanceof ApiError && err.data && typeof err.data === "object"
+            ? (err.data as { error?: string; upgradePrompt?: string })
+            : null;
+        const status = err instanceof ApiError ? err.status : 0;
+        const serverMsg = data?.error;
+        const isPaywall = status === 402 || data?.upgradePrompt === "elite";
+        if (isPaywall) {
+          toast({
+            title: "Weekly arena limit reached",
+            description:
+              serverMsg ??
+              "Free tier is capped at 1 arena per 7 days. Upgrade to Elite for unlimited battles.",
+            variant: "destructive",
+            action: (
+              <ToastAction
+                altText="Go Pro"
+                onClick={() => setLocation("/architect")}
+                data-testid="toast-upgrade-elite"
+              >
+                Go Pro
+              </ToastAction>
+            ),
+          });
+          return;
+        }
+        toast({
+          title: "Could not create challenge",
+          description:
+            serverMsg ??
+            "Something went wrong. Paste a TikTok, Instagram, YouTube, or Facebook link and try again.",
+          variant: "destructive",
+        });
       },
     },
   });
