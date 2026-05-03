@@ -27,7 +27,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Heart, Trophy, ExternalLink, ChefHat, Music2, Instagram, Youtube, Globe,
   Crown, Medal, Award, ArrowLeft, Sparkles, ShoppingBag, Swords, Users, Lock,
-  Gavel, Hand, Scissors, Camera, MessageSquareQuote, Check,
+  Gavel, Hand, Scissors, Camera, MessageSquareQuote, Check, Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PhaseTimeline, type Phase } from "@/components/phase-timeline";
@@ -38,6 +38,7 @@ import { useClaimGate } from "@/components/claim-gate";
 import { TeamView } from "@/components/team-view";
 import { SurveyCard } from "@/components/survey-card";
 import { OfferSlab } from "@/components/offer-slab";
+import { useMediaProbe } from "@/lib/media-validation";
 import { ExpertBlurbs } from "@/components/expert-blurbs";
 import { PlanCookButton } from "@/components/plan-cook-button";
 import { BattleHud, BattleRecap, BattleStylePill } from "@/components/battle-mode";
@@ -281,11 +282,20 @@ function SubmitDialog({
     (blurbValid ? 25 : 0) +
     (hasProcessCuts && hasFinalResult ? 25 : 0);
 
+  // Probe the pasted media URL for size + (if video) duration. Soft-warn
+  // status still allows submit (CORS often hides headers); hard "error"
+  // blocks because we *did* read the metadata and it failed the cap.
+  // We do NOT block on "checking" — the probe has its own 6 s timeout, so
+  // a slow/hanging host shouldn't be able to deadlock the submit button.
+  const mediaProbe = useMediaProbe(mediaUrl);
+  const mediaBlocked = mediaProbe.status === "error";
+
   // Cooks must include a photo + caption. Judges need *something* (caption
   // and/or blurb) but no photo required.
-  const canSubmit = isJudge
+  const canSubmit = (isJudge
     ? caption.trim().length > 0 && (mediaUrl.trim().length > 0 || expertBlurb.trim().length > 0) && !blurbOver
-    : mediaUrl.trim().length > 0 && caption.trim().length > 0 && !blurbOver;
+    : mediaUrl.trim().length > 0 && caption.trim().length > 0 && !blurbOver)
+    && !mediaBlocked;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -386,13 +396,35 @@ function SubmitDialog({
 
           <div className="space-y-2">
             <Label htmlFor="mediaUrl">
-              {isJudge ? "Photo URL (optional)" : <>Photo URL <span className="text-destructive">*</span></>}
+              {isJudge ? "Photo or video URL (optional)" : <>Photo or video URL <span className="text-destructive">*</span></>}
             </Label>
             <Input
               id="mediaUrl" type="url" required={!isJudge}
-              placeholder={isJudge ? "Optional — screenshot of the dish you judged" : "https://…"}
+              placeholder={isJudge ? "Optional — screenshot or clip of the dish you judged" : "https://…"}
               value={mediaUrl} onChange={(e) => setMediaUrl(e.target.value)}
+              className={cn(mediaProbe.status === "error" && "border-destructive")}
+              aria-invalid={mediaProbe.status === "error"}
+              aria-describedby="mediaUrl-status"
             />
+            {mediaProbe.status !== "idle" && (
+              <p
+                id="mediaUrl-status"
+                className={cn(
+                  "text-[11px] flex items-center gap-1.5 leading-tight",
+                  mediaProbe.status === "error" && "text-destructive font-semibold",
+                  mediaProbe.status === "warn" && "text-amber-600 dark:text-amber-400",
+                  mediaProbe.status === "ok" && "text-primary",
+                  mediaProbe.status === "checking" && "text-muted-foreground",
+                )}
+              >
+                {mediaProbe.status === "checking" && <Loader2 className="w-3 h-3 animate-spin" />}
+                {mediaProbe.status === "ok" && <Check className="w-3 h-3" />}
+                {mediaProbe.message}
+              </p>
+            )}
+            <p className="text-[11px] text-muted-foreground">
+              Max 100 MB / 60 s for video, 25 MB for photos. Paste a public link from Imgur, Discord, Drive, etc.
+            </p>
           </div>
 
           <div className="space-y-2">
