@@ -244,6 +244,30 @@ paths:
                 items:
                   $ref: "#/components/schemas/UserLeaderboardEntry"
 
+  /source-links/lookup:
+    get:
+      operationId: lookupSourceLink
+      tags: [source-links]
+      summary: Check whether a URL already has an Arena and return routing intent
+      description: >
+        Smart-link deduplication check. Call this before creating an Arena so
+        the UI can route the user into an existing battle (Case A/B) instead of
+        showing a creation error (Case C). No auth required — publicly readable.
+      parameters:
+        - name: url
+          in: query
+          required: true
+          schema:
+            type: string
+          description: The exact source URL to look up.
+      responses:
+        "200":
+          description: Lookup result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourceLinkLookupResponse"
+
   /source-links:
     get:
       operationId: listSourceLinks
@@ -1083,6 +1107,20 @@ components:
         - submissionCount
         - streakDays
         - badges
+
+    SourceLinkLookupResponse:
+      type: object
+      description: >
+        Smart-link routing result. `found: false` means proceed with normal
+        creation. `found: true` includes the existing challenge so the UI can
+        show Case A (pending/Registration) or Case B (active/closed) routing.
+      properties:
+        found:
+          type: boolean
+        challenge:
+          $ref: "#/components/schemas/ChallengeWithStats"
+      required:
+        - found
 
     SourceLink:
       type: object

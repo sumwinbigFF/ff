@@ -111,79 +111,6 @@ export interface UserLeaderboardEntry {
   badges: string[];
 }
 
-export type SourceLinkPlatform =
-  (typeof SourceLinkPlatform)[keyof typeof SourceLinkPlatform];
-
-export const SourceLinkPlatform = {
-  tiktok: "tiktok",
-  instagram: "instagram",
-  youtube: "youtube",
-  facebook: "facebook",
-  other: "other",
-} as const;
-
-export interface SourceLink {
-  id: number;
-  url: string;
-  platform: SourceLinkPlatform;
-  title: string;
-  category: string;
-  /** @nullable */
-  thumbnailUrl: string | null;
-  createdAt: string;
-}
-
-/**
- * PDF#4 §3 — Universal no-overlap category taxonomy. Each Arena lands in exactly one bucket; trending status is computed per-category.
-
- */
-export type Category = (typeof Category)[keyof typeof Category];
-
-export const Category = {
-  plant_based: "plant_based",
-  high_protein: "high_protein",
-  budget_fix: "budget_fix",
-  time_saver: "time_saver",
-  global_fusion: "global_fusion",
-  dessert_lab: "dessert_lab",
-} as const;
-
-export type CreateSourceLinkBodyVisibility =
-  (typeof CreateSourceLinkBodyVisibility)[keyof typeof CreateSourceLinkBodyVisibility];
-
-export const CreateSourceLinkBodyVisibility = {
-  public: "public",
-  private: "private",
-} as const;
-
-/**
- * Optional Battle Mode strategic identity for the Arena. Pure flavor — does not weight scoring.
- * @nullable
- */
-export type CreateSourceLinkBodyBattleStyle =
-  | (typeof CreateSourceLinkBodyBattleStyle)[keyof typeof CreateSourceLinkBodyBattleStyle]
-  | null;
-
-export const CreateSourceLinkBodyBattleStyle = {
-  speed: "speed",
-  budget: "budget",
-  taste: "taste",
-  innovation: "innovation",
-} as const;
-
-export interface CreateSourceLinkBody {
-  url: string;
-  /** @nullable */
-  title?: string | null;
-  visibility?: CreateSourceLinkBodyVisibility;
-  category?: Category;
-  /**
-   * Optional Battle Mode strategic identity for the Arena. Pure flavor — does not weight scoring.
-   * @nullable
-   */
-  battleStyle?: CreateSourceLinkBodyBattleStyle;
-}
-
 export type ChallengeWithStatsPhase =
   (typeof ChallengeWithStatsPhase)[keyof typeof ChallengeWithStatsPhase];
 
@@ -276,6 +203,21 @@ export interface TriRole {
 }
 
 /**
+ * PDF#4 §3 — Universal no-overlap category taxonomy. Each Arena lands in exactly one bucket; trending status is computed per-category.
+
+ */
+export type Category = (typeof Category)[keyof typeof Category];
+
+export const Category = {
+  plant_based: "plant_based",
+  high_protein: "high_protein",
+  budget_fix: "budget_fix",
+  time_saver: "time_saver",
+  global_fusion: "global_fusion",
+  dessert_lab: "dessert_lab",
+} as const;
+
+/**
  * @nullable
  */
 export type ChallengeWithStatsBattleStyle =
@@ -288,6 +230,28 @@ export const ChallengeWithStatsBattleStyle = {
   taste: "taste",
   innovation: "innovation",
 } as const;
+
+export type SourceLinkPlatform =
+  (typeof SourceLinkPlatform)[keyof typeof SourceLinkPlatform];
+
+export const SourceLinkPlatform = {
+  tiktok: "tiktok",
+  instagram: "instagram",
+  youtube: "youtube",
+  facebook: "facebook",
+  other: "other",
+} as const;
+
+export interface SourceLink {
+  id: number;
+  url: string;
+  platform: SourceLinkPlatform;
+  title: string;
+  category: string;
+  /** @nullable */
+  thumbnailUrl: string | null;
+  createdAt: string;
+}
 
 export interface ChallengeWithStats {
   id: number;
@@ -331,6 +295,51 @@ export interface ChallengeWithStats {
   battleStyle: ChallengeWithStatsBattleStyle;
   sourceLink: SourceLink;
   createdAt: string;
+}
+
+/**
+ * Smart-link routing result. `found: false` means proceed with normal creation. `found: true` includes the existing challenge so the UI can show Case A (pending/Registration) or Case B (active/closed) routing.
+
+ */
+export interface SourceLinkLookupResponse {
+  found: boolean;
+  challenge?: ChallengeWithStats;
+}
+
+export type CreateSourceLinkBodyVisibility =
+  (typeof CreateSourceLinkBodyVisibility)[keyof typeof CreateSourceLinkBodyVisibility];
+
+export const CreateSourceLinkBodyVisibility = {
+  public: "public",
+  private: "private",
+} as const;
+
+/**
+ * Optional Battle Mode strategic identity for the Arena. Pure flavor — does not weight scoring.
+ * @nullable
+ */
+export type CreateSourceLinkBodyBattleStyle =
+  | (typeof CreateSourceLinkBodyBattleStyle)[keyof typeof CreateSourceLinkBodyBattleStyle]
+  | null;
+
+export const CreateSourceLinkBodyBattleStyle = {
+  speed: "speed",
+  budget: "budget",
+  taste: "taste",
+  innovation: "innovation",
+} as const;
+
+export interface CreateSourceLinkBody {
+  url: string;
+  /** @nullable */
+  title?: string | null;
+  visibility?: CreateSourceLinkBodyVisibility;
+  category?: Category;
+  /**
+   * Optional Battle Mode strategic identity for the Arena. Pure flavor — does not weight scoring.
+   * @nullable
+   */
+  battleStyle?: CreateSourceLinkBodyBattleStyle;
 }
 
 export interface SourceLinkWithChallenge {
@@ -1130,6 +1139,13 @@ export interface RecordPantryClickResponse {
   clickCount: number;
   firstClickAt: string;
 }
+
+export type LookupSourceLinkParams = {
+  /**
+   * The exact source URL to look up.
+   */
+  url: string;
+};
 
 export type ListChallengesParams = {
   status?: ListChallengesStatus;

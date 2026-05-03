@@ -5,6 +5,7 @@ import {
   useListActiveChallenges,
   useListChallenges,
   useCreateSourceLink,
+  useLookupSourceLink,
   useGetMe,
   getListActiveChallengesQueryKey,
   getListChallengesQueryKey,
@@ -28,7 +29,7 @@ import { cn } from "@/lib/utils";
 import {
   Send, Plus, ChefHat, Link as LinkIcon, Music2, Instagram, Youtube, Facebook, Globe,
   ArrowRight, Users, ClipboardPaste, UtensilsCrossed, Vote, Trophy, Sparkles, Heart, Lock,
-  Zap, Wallet, Salad, Lightbulb,
+  Zap, Wallet, Salad, Lightbulb, Swords, Eye, RotateCcw, Users2,
 } from "lucide-react";
 
 // Battle Mode §2.1 — strategic identity picked at Arena creation.
@@ -209,6 +210,9 @@ export default function Home() {
   const [isPrivate, setIsPrivate] = useState(false);
   const [category, setCategory] = useState<Category>("global_fusion");
   const [battleStyle, setBattleStyle] = useState<BattleStyle | null>(null);
+  // Smart link-routing: debounce the URL input by 600ms so we only fire the
+  // lookup once the user has stopped typing, not on every keystroke.
+  const [debouncedUrl, setDebouncedUrl] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const { t } = useI18n();
 
@@ -229,10 +233,30 @@ export default function Home() {
     const prefill = params.get("prefill");
     if (prefill && /^https?:\/\//i.test(prefill)) {
       setUrl(prefill);
-      // Defer focus a tick so the value lands first.
       setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 0);
     }
   }, []);
+
+  // Debounce URL → trigger smart-link dedup lookup 600ms after user stops typing.
+  useEffect(() => {
+    const isValid = /^https?:\/\/.{4,}/i.test(url.trim());
+    if (!isValid) { setDebouncedUrl(""); return; }
+    const t = setTimeout(() => setDebouncedUrl(url.trim()), 600);
+    return () => clearTimeout(t);
+  }, [url]);
+
+  // Smart-link routing query — disabled when no valid debounced URL.
+  const lookup = useLookupSourceLink(
+    { url: debouncedUrl },
+    {
+      query: {
+        queryKey: [`/api/source-links/lookup`, { url: debouncedUrl }] as const,
+        enabled: debouncedUrl.length > 0,
+        staleTime: 30_000,
+      },
+    },
+  );
+  const existingChallenge = lookup.data?.found ? lookup.data.challenge : null;
 
   const requireClaim = useClaimGate();
   const createLink = useCreateSourceLink({
@@ -405,12 +429,126 @@ export default function Home() {
                   <Button
                     type="submit"
                     size="lg"
-                    disabled={createLink.isPending || !url.trim()}
+                    disabled={createLink.isPending || !url.trim() || !!existingChallenge}
                     className="font-semibold shrink-0 rounded-xl gap-1.5"
                   >
                     {createLink.isPending ? "Building arena…" : <>Start the Feud <Send className="w-4 h-4" /></>}
                   </Button>
                 </div>
+
+                {/* Smart link-routing card (PDF "Smart Link-Routing" addendum).
+                    Appears as soon as the debounced lookup returns a hit.
+                    Case A — pending (Registration): funnel into existing slots.
+                    Case B — active/closed: offer View Results + Start New Version.
+                    Case C — not found: card hidden, normal creation flow proceeds. */}
+                {existingChallenge && (
+                  <div
+                    data-testid="smart-link-routing-card"
+                    className={cn(
+                      "mt-3 rounded-2xl border-2 p-4 flex flex-col gap-3 animate-in fade-in slide-in-from-top-1 duration-200",
+                      existingChallenge.phase === "pending"
+                        ? "border-primary/40 bg-primary/5"
+                        : "border-amber-500/40 bg-amber-500/5",
+                    )}
+                  >
+                    {existingChallenge.phase === "pending" ? (
+                      /* Case A — Registration phase: open slots, funnel them in */
+                      <>
+                        <div className="flex items-start gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0 mt-0.5">
+                            <Users2 className="w-4 h-4" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-eyebrow text-[10px] text-primary mb-0.5">Battle in progress</p>
+                            <p className="font-display font-semibold text-base leading-tight">
+                              {existingChallenge.title}
+                            </p>
+                            <p className="text-sm text-muted-foreground mt-1">
+                              An Arena for this hack already exists and is recruiting — join the existing feud instead of starting a new one.
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            asChild
+                            className="rounded-xl font-semibold gap-1.5 flex-1"
+                            data-testid="smart-link-join-btn"
+                          >
+                            <Link href={`/challenges/${existingChallenge.id}`}>
+                              <Swords className="w-4 h-4" /> Join Now
+                            </Link>
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="rounded-xl font-semibold gap-1.5"
+                            data-testid="smart-link-new-version-btn"
+                            onClick={() => {
+                              setDebouncedUrl("");
+                              setUrl("");
+                            }}
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" /> Start fresh
+                          </Button>
+                        </div>
+                      </>
+                    ) : (
+                      /* Case B — active (prep/voting) or completed: view results or run own version */
+                      <>
+                        <div className="flex items-start gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
+                            <Trophy className="w-4 h-4" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-eyebrow text-[10px] text-amber-700 mb-0.5">
+                              {existingChallenge.phase === "closed" ? "This battle already happened!" : "Battle live now"}
+                            </p>
+                            <p className="font-display font-semibold text-base leading-tight">
+                              {existingChallenge.title}
+                            </p>
+                            <p className="text-sm text-muted-foreground mt-1">
+                              {existingChallenge.phase === "closed"
+                                ? "See who cooked it best, or run your own independent version of this feud."
+                                : "This Arena is live. Jump in to vote or submit your plate."}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            asChild
+                            className="rounded-xl font-semibold gap-1.5 flex-1"
+                            data-testid="smart-link-view-btn"
+                          >
+                            <Link href={`/challenges/${existingChallenge.id}`}>
+                              <Eye className="w-4 h-4" />
+                              {existingChallenge.phase === "closed" ? "View Results" : "Enter Battle"}
+                            </Link>
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="rounded-xl font-semibold gap-1.5"
+                            data-testid="smart-link-new-version-btn"
+                            onClick={() => {
+                              // Clear debounce so the submit button re-enables
+                              // and the user can start their own independent arena.
+                              setDebouncedUrl("");
+                            }}
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" /> Start new version
+                          </Button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+
                 {showTitle ? (
                   <Input
                     type="text"

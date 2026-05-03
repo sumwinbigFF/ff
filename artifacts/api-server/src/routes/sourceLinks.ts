@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { randomBytes } from "crypto";
 import { db, sourceLinksTable, challengesTable, usersTable } from "@workspace/db";
-import { eq, desc, sql } from "drizzle-orm";
+import { and, eq, desc, sql } from "drizzle-orm";
 import {
   CreateSourceLinkBody,
   GetSourceLinkParams,
@@ -43,6 +43,92 @@ function normalizeCategory(input: string | undefined | null): string {
 }
 
 const router: IRouter = Router();
+
+// Smart-link deduplication (PDF "Smart Link-Routing" addendum).
+// Called by the frontend before attempting creation so we can route the user
+// into an existing battle (Case A / B) rather than surface a generic error.
+// No auth required — result is the same whether signed-in or guest.
+router.get("/source-links/lookup", async (req, res): Promise<void> => {
+  const url = typeof req.query.url === "string" ? req.query.url.trim() : null;
+  if (!url) {
+    res.status(400).json({ error: "url query param required" });
+    return;
+  }
+  const requesterUserId = req.userId ?? null;
+  // Find the most-recent challenge whose source link matches the URL.
+  // Prefer public arenas; private ones are only surfaced to the founder.
+  const [row] = await db
+    .select({ challengeId: challengesTable.id })
+    .from(sourceLinksTable)
+    .innerJoin(challengesTable, eq(challengesTable.sourceLinkId, sourceLinksTable.id))
+    .where(
+      and(
+        eq(sourceLinksTable.url, url),
+        sql`(
+          ${challengesTable.visibility} = 'public'
+          OR ${challengesTable.founderId} = ${requesterUserId}
+          OR ${challengesTable.partnerId} = ${requesterUserId}
+          OR ${challengesTable.judgeId} = ${requesterUserId}
+          OR ${challengesTable.judgeBId} = ${requesterUserId}
+        )`,
+      ),
+    )
+    .orderBy(desc(challengesTable.createdAt))
+    .limit(1);
+
+  if (!row) {
+    res.json({ found: false });
+    return;
+  }
+
+  // Re-use the full challenge detail path so the client gets phase + triRole.
+  const [ch] = await db
+    .select()
+    .from(challengesTable)
+    .where(eq(challengesTable.id, row.challengeId))
+    .limit(1);
+  if (!ch) {
+    res.json({ found: false });
+    return;
+  }
+  const nameById = await fetchDisplayNames([ch.founderId, ch.partnerId, ch.judgeId, ch.judgeBId]);
+  const triRole = buildTriRole(ch, requesterUserId, nameById);
+  const { prepEndAt, voteEndAt } = lifecycleDates(ch.startAt, ch.endAt);
+  const phase = computePhase(ch.startAt, ch.endAt, ch.status, ch.triRoleCompleteAt);
+  const [sl] = await db.select().from(sourceLinksTable).where(eq(sourceLinksTable.id, ch.sourceLinkId)).limit(1);
+
+  res.json({
+    found: true,
+    challenge: {
+      id: ch.id,
+      sourceLinkId: ch.sourceLinkId,
+      title: ch.title,
+      prompt: ch.prompt,
+      startAt: ch.startAt,
+      prepEndAt,
+      voteEndAt,
+      endAt: ch.endAt,
+      phase,
+      status: ch.status,
+      visibility: ch.visibility,
+      inviteToken: ch.inviteToken,
+      triRole,
+      sponsorName: ch.sponsorName,
+      sponsorUrl: ch.sponsorUrl,
+      maxSubmissionsPerUser: ch.maxSubmissionsPerUser,
+      coverImage: null,
+      submissionCount: 0,
+      voteCount: 0,
+      category: sl?.category ?? "global_fusion",
+      entryVelocity: 0,
+      topBlurbBody: null,
+      topBlurbVotes: 0,
+      battleStyle: ch.battleStyle,
+      sourceLink: sl ?? null,
+      createdAt: ch.createdAt,
+    },
+  });
+});
 
 router.get("/source-links", async (req, res): Promise<void> => {
   // Only expose source links that have at least one challenge accessible to

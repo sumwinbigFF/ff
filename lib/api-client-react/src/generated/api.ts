@@ -43,6 +43,7 @@ import type {
   ListOffersResponse,
   ListOutingsResponse,
   ListVibePlansResponse,
+  LookupSourceLinkParams,
   MyActivity,
   Offer,
   Outing,
@@ -53,6 +54,7 @@ import type {
   RecordPantryClickBody,
   RecordPantryClickResponse,
   SourceLink,
+  SourceLinkLookupResponse,
   SourceLinkWithChallenge,
   SubmissionWithVotes,
   SubmitArenaSurveyBody,
@@ -1029,6 +1031,105 @@ export function useGetUserLeaderboard<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetUserLeaderboardQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Smart-link deduplication check. Call this before creating an Arena so the UI can route the user into an existing battle (Case A/B) instead of showing a creation error (Case C). No auth required — publicly readable.
+
+ * @summary Check whether a URL already has an Arena and return routing intent
+ */
+export const getLookupSourceLinkUrl = (params: LookupSourceLinkParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/source-links/lookup?${stringifiedParams}`
+    : `/api/source-links/lookup`;
+};
+
+export const lookupSourceLink = async (
+  params: LookupSourceLinkParams,
+  options?: RequestInit,
+): Promise<SourceLinkLookupResponse> => {
+  return customFetch<SourceLinkLookupResponse>(getLookupSourceLinkUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getLookupSourceLinkQueryKey = (
+  params?: LookupSourceLinkParams,
+) => {
+  return [`/api/source-links/lookup`, ...(params ? [params] : [])] as const;
+};
+
+export const getLookupSourceLinkQueryOptions = <
+  TData = Awaited<ReturnType<typeof lookupSourceLink>>,
+  TError = ErrorType<unknown>,
+>(
+  params: LookupSourceLinkParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof lookupSourceLink>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getLookupSourceLinkQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof lookupSourceLink>>
+  > = ({ signal }) => lookupSourceLink(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof lookupSourceLink>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type LookupSourceLinkQueryResult = NonNullable<
+  Awaited<ReturnType<typeof lookupSourceLink>>
+>;
+export type LookupSourceLinkQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Check whether a URL already has an Arena and return routing intent
+ */
+
+export function useLookupSourceLink<
+  TData = Awaited<ReturnType<typeof lookupSourceLink>>,
+  TError = ErrorType<unknown>,
+>(
+  params: LookupSourceLinkParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof lookupSourceLink>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getLookupSourceLinkQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

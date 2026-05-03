@@ -447,6 +447,153 @@ export const GetUserLeaderboardResponse = zod.array(
 );
 
 /**
+ * Smart-link deduplication check. Call this before creating an Arena so the UI can route the user into an existing battle (Case A/B) instead of showing a creation error (Case C). No auth required — publicly readable.
+
+ * @summary Check whether a URL already has an Arena and return routing intent
+ */
+export const LookupSourceLinkQueryParams = zod.object({
+  url: zod.coerce.string().describe("The exact source URL to look up."),
+});
+
+export const LookupSourceLinkResponse = zod
+  .object({
+    found: zod.boolean(),
+    challenge: zod
+      .object({
+        id: zod.number(),
+        sourceLinkId: zod.number(),
+        title: zod.string(),
+        prompt: zod.string(),
+        startAt: zod.coerce.date(),
+        prepEndAt: zod.coerce.date(),
+        voteEndAt: zod.coerce.date(),
+        endAt: zod.coerce.date(),
+        phase: zod.enum(["pending", "prep", "voting", "outcome", "closed"]),
+        status: zod.enum(["active", "closed"]),
+        visibility: zod.enum(["public", "private"]),
+        inviteToken: zod
+          .string()
+          .nullable()
+          .describe(
+            "Only exposed to the founder. Used to build role-tagged invite URLs.",
+          ),
+        triRole: zod
+          .object({
+            founderId: zod.string().nullable(),
+            founderName: zod.string().nullable(),
+            partnerId: zod.string().nullable(),
+            partnerName: zod.string().nullable(),
+            judgeId: zod
+              .string()
+              .nullable()
+              .describe("Team A judge (picked by the Founder)."),
+            judgeName: zod.string().nullable(),
+            judgeBId: zod
+              .string()
+              .nullable()
+              .describe("Team B judge (picked by the Partner \/ Competitor)."),
+            judgeBName: zod.string().nullable(),
+            triRoleCompleteAt: zod.coerce
+              .date()
+              .nullable()
+              .describe(
+                "Timestamp the fourth role joined and the lifecycle clock started. Null while the Arena is still recruiting.",
+              ),
+            arenaActivationTimeSec: zod
+              .number()
+              .nullable()
+              .describe(
+                "Seconds between Arena creation and Tri-Role completion. Used by the conversion tracker.",
+              ),
+            myRole: zod
+              .union([
+                zod.literal("founder"),
+                zod.literal("partner"),
+                zod.literal("judge"),
+                zod.literal("judge_b"),
+                zod.literal(null),
+              ])
+              .nullable()
+              .describe(
+                "Server-computed role of the requesting session on this Arena.",
+              ),
+            isFounder: zod.boolean(),
+            isPartner: zod.boolean(),
+            isJudge: zod
+              .boolean()
+              .describe("True if requester is Judge A (Team A judge)."),
+            isJudgeB: zod
+              .boolean()
+              .describe("True if requester is Judge B (Team B judge)."),
+          })
+          .describe(
+            "2-Judge Tri-Role node for an Arena. Team A = Founder + Judge A. Team B = Partner + Judge B. A feud activates only when all four slots are populated.",
+          ),
+        sponsorName: zod.string().nullable(),
+        sponsorUrl: zod.string().nullable(),
+        maxSubmissionsPerUser: zod.number().nullable(),
+        coverImage: zod.string().nullable(),
+        submissionCount: zod.number(),
+        voteCount: zod.number(),
+        category: zod
+          .enum([
+            "plant_based",
+            "high_protein",
+            "budget_fix",
+            "time_saver",
+            "global_fusion",
+            "dessert_lab",
+          ])
+          .describe(
+            "PDF#4 §3 — Universal no-overlap category taxonomy. Each Arena lands in exactly one bucket; trending status is computed per-category.\n",
+          ),
+        entryVelocity: zod
+          .number()
+          .describe(
+            'PDF#4 §2 — submissions per hour over the last 6 hours. Drives \"Trending\" sort.',
+          ),
+        topBlurbBody: zod
+          .string()
+          .nullable()
+          .describe(
+            'Highest-voted Expert Blurb body (≤7 words) — the \"Community Wisdom\" headline.',
+          ),
+        topBlurbVotes: zod
+          .number()
+          .describe("Vote count of the top Expert Blurb (0 when none)."),
+        battleStyle: zod
+          .union([
+            zod.literal("speed"),
+            zod.literal("budget"),
+            zod.literal("taste"),
+            zod.literal("innovation"),
+            zod.literal(null),
+          ])
+          .nullable(),
+        sourceLink: zod.object({
+          id: zod.number(),
+          url: zod.string(),
+          platform: zod.enum([
+            "tiktok",
+            "instagram",
+            "youtube",
+            "facebook",
+            "other",
+          ]),
+          title: zod.string(),
+          category: zod.string(),
+          thumbnailUrl: zod.string().nullable(),
+          createdAt: zod.coerce.date(),
+        }),
+        createdAt: zod.coerce.date(),
+      })
+      .optional(),
+  })
+  .describe(
+    "Smart-link routing result. `found: false` means proceed with normal creation. `found: true` includes the existing challenge so the UI can show Case A (pending\/Registration) or Case B (active\/closed) routing.\n",
+  );
+
+/**
  * @summary List all source links
  */
 export const ListSourceLinksResponseItem = zod.object({
