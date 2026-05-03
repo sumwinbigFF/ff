@@ -358,11 +358,78 @@ export async function getSubmissionsWithVotes(challengeId: number, currentUserId
     caption: r.submission.caption,
     cost: r.submission.cost ? Number(r.submission.cost) : null,
     ingredients: r.submission.ingredients,
+    hasProcessCuts: r.submission.hasProcessCuts,
+    hasFinalResult: r.submission.hasFinalResult,
+    expertBlurb: r.submission.expertBlurb,
+    totalScore: r.submission.totalScore,
     pointsEarned: r.submission.pointsEarned,
     voteCount: Number(r.voteCount) || 0,
     hasVoted: Boolean(r.hasVoted),
     createdAt: r.submission.createdAt,
   }));
+}
+
+/**
+ * PDF "Scoring & Submission Engine" §3 — voting locks until 100% of the
+ * filled role-slots have submitted at least one row. Returns a per-node
+ * tracker the UI can render and the votes-route uses as a hard gate.
+ *
+ * "Required" = role slots that are actually filled on the Tri-Role. A
+ * pending Arena (only founder + partner so far) requires both of them; a
+ * fully-activated 4-slot Arena requires all four.
+ */
+export async function getSubmissionStatus(
+  challengeId: number,
+  roles: {
+    founderId: string | null;
+    partnerId: string | null;
+    judgeId: string | null;
+    judgeBId: string | null;
+  },
+): Promise<{
+  founderSubmitted: boolean;
+  partnerSubmitted: boolean;
+  judgeSubmitted: boolean;
+  judgeBSubmitted: boolean;
+  submittedCount: number;
+  requiredCount: number;
+  allSubmitted: boolean;
+  missingRoles: ("founder" | "partner" | "judge" | "judge_b")[];
+}> {
+  const subRows = await db
+    .selectDistinct({ userId: submissionsTable.userId })
+    .from(submissionsTable)
+    .where(eq(submissionsTable.challengeId, challengeId));
+  const submittedSet = new Set(subRows.map((r) => r.userId));
+
+  const founderSubmitted = !!roles.founderId && submittedSet.has(roles.founderId);
+  const partnerSubmitted = !!roles.partnerId && submittedSet.has(roles.partnerId);
+  const judgeSubmitted = !!roles.judgeId && submittedSet.has(roles.judgeId);
+  const judgeBSubmitted = !!roles.judgeBId && submittedSet.has(roles.judgeBId);
+
+  const required: ("founder" | "partner" | "judge" | "judge_b")[] = [];
+  if (roles.founderId) required.push("founder");
+  if (roles.partnerId) required.push("partner");
+  if (roles.judgeId) required.push("judge");
+  if (roles.judgeBId) required.push("judge_b");
+
+  const missingRoles: ("founder" | "partner" | "judge" | "judge_b")[] = [];
+  if (roles.founderId && !founderSubmitted) missingRoles.push("founder");
+  if (roles.partnerId && !partnerSubmitted) missingRoles.push("partner");
+  if (roles.judgeId && !judgeSubmitted) missingRoles.push("judge");
+  if (roles.judgeBId && !judgeBSubmitted) missingRoles.push("judge_b");
+
+  const submittedCount = required.length - missingRoles.length;
+  return {
+    founderSubmitted,
+    partnerSubmitted,
+    judgeSubmitted,
+    judgeBSubmitted,
+    submittedCount,
+    requiredCount: required.length,
+    allSubmitted: required.length > 0 && missingRoles.length === 0,
+    missingRoles,
+  };
 }
 
 export async function getChallengeLeaderboard(challengeId: number) {

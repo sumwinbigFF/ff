@@ -17,6 +17,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
@@ -25,6 +27,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Heart, Trophy, ExternalLink, ChefHat, Music2, Instagram, Youtube, Globe,
   Crown, Medal, Award, ArrowLeft, Sparkles, ShoppingBag, Swords, Users, Lock,
+  Gavel, Hand, Scissors, Camera, MessageSquareQuote,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PhaseTimeline, type Phase } from "@/components/phase-timeline";
@@ -119,7 +122,15 @@ function DuelSide({
   return (
     <div className="flex flex-col bg-card rounded-2xl border border-border overflow-hidden recipe-shadow">
       <div className="relative aspect-square overflow-hidden bg-muted">
-        <img src={s.mediaUrl} alt={s.caption} className="w-full h-full object-cover" />
+        {s.mediaUrl ? (
+          <img src={s.mediaUrl} alt={s.caption} className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-secondary/40 text-muted-foreground p-4 text-center">
+            <Gavel className="w-10 h-10 text-accent" />
+            <p className="font-eyebrow text-[10px]">Judge Verdict</p>
+            {s.expertBlurb && <p className="text-sm font-display font-semibold leading-snug">"{s.expertBlurb}"</p>}
+          </div>
+        )}
         <div className={cn(
           "absolute top-3 left-3 w-10 h-10 rounded-full font-display font-bold text-lg flex items-center justify-center shadow-md text-white",
           accentClass,
@@ -160,7 +171,15 @@ function PlateCard({
   return (
     <article className="overflow-hidden bg-card rounded-2xl border border-border group recipe-shadow">
       <div className="aspect-square overflow-hidden bg-muted">
-        <img src={s.mediaUrl} alt={s.caption} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+        {s.mediaUrl ? (
+          <img src={s.mediaUrl} alt={s.caption} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-secondary/40 text-muted-foreground p-4 text-center">
+            <Gavel className="w-10 h-10 text-accent" />
+            <p className="font-eyebrow text-[10px]">Judge Verdict</p>
+            {s.expertBlurb && <p className="text-sm font-display font-semibold leading-snug">"{s.expertBlurb}"</p>}
+          </div>
+        )}
       </div>
       <div className="p-4 space-y-3">
         <div className="flex items-start justify-between gap-2">
@@ -191,44 +210,96 @@ function PlateCard({
 }
 
 /**
- * SubmitDialog — controlled. Parent owns open state so any element on the page
- * (e.g. the NextActionsCard "Cook & Compete" tile) can trigger it.
+ * SubmitDialog — controlled, role-aware (PDF "Scoring & Submission Engine").
+ *
+ * COOK MODE (founder + partner):
+ *   - Photo URL required, plus the Creation Assistant checklist
+ *     (hands + 3 process cuts, final result) and an optional 7-word
+ *     Expert Blurb. Each ticked box fills the Submission Quality bar
+ *     and converts directly to scoring (50 base / +25 blurb / +25 cuts).
+ *
+ * JUDGE MODE (judge_a + judge_b):
+ *   - Verdict-first. Photo is optional, the 7-word Expert Blurb is the
+ *     primary artifact (and unlocks the vote gate for the team they
+ *     judge).
  */
 function SubmitDialog({
-  challengeId, open, onOpenChange,
-}: { challengeId: number; open: boolean; onOpenChange: (open: boolean) => void }) {
+  challengeId, open, onOpenChange, isJudge,
+}: {
+  challengeId: number;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  isJudge: boolean;
+}) {
   const [mediaUrl, setMediaUrl] = useState("");
   const [caption, setCaption] = useState("");
   const [cost, setCost] = useState("");
   const [ingredients, setIngredients] = useState("");
+  const [hasProcessCuts, setHasProcessCuts] = useState(false);
+  const [hasFinalResult, setHasFinalResult] = useState(false);
+  const [expertBlurb, setExpertBlurb] = useState("");
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   const requireClaim = useClaimGate();
 
+  function reset() {
+    setMediaUrl(""); setCaption(""); setCost(""); setIngredients("");
+    setHasProcessCuts(false); setHasFinalResult(false); setExpertBlurb("");
+  }
+
   const create = useCreateSubmission({
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetChallengeQueryKey(challengeId) });
-        toast({ title: "Plate submitted", description: "Good luck out there." });
+        toast({
+          title: isJudge ? "Verdict in" : "Plate submitted",
+          description: isJudge ? "Your judgment is recorded." : "Good luck out there.",
+        });
         onOpenChange(false);
-        setMediaUrl(""); setCaption(""); setCost(""); setIngredients("");
+        reset();
       },
-      onError: () => toast({ title: "Submission failed", variant: "destructive" }),
+      onError: (err: unknown) => {
+        const msg =
+          (typeof err === "object" && err !== null && "message" in err && typeof err.message === "string")
+            ? err.message : "Submission failed";
+        toast({ title: msg, variant: "destructive" });
+      },
     },
   });
 
+  // 7-word cap on the Expert Blurb (PDF §1).
+  const blurbWordCount = expertBlurb.trim() ? expertBlurb.trim().split(/\s+/).filter(Boolean).length : 0;
+  const blurbValid = blurbWordCount >= 1 && blurbWordCount <= 7;
+  const blurbOver = blurbWordCount > 7;
+
+  // Submission Quality (0–100) mirrors the server scoring formula exactly
+  // so the user sees the score they'll bank in real time.
+  const quality =
+    50 +
+    (blurbValid ? 25 : 0) +
+    (hasProcessCuts && hasFinalResult ? 25 : 0);
+
+  // Cooks must include a photo + caption. Judges need *something* (caption
+  // and/or blurb) but no photo required.
+  const canSubmit = isJudge
+    ? caption.trim().length > 0 && (mediaUrl.trim().length > 0 || expertBlurb.trim().length > 0) && !blurbOver
+    : mediaUrl.trim().length > 0 && caption.trim().length > 0 && !blurbOver;
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!mediaUrl.trim() || !caption.trim()) return;
+    if (!canSubmit) return;
     requireClaim(() =>
       create.mutate({
         challengeId,
         data: {
-          mediaUrl: mediaUrl.trim(),
+          mediaUrl: mediaUrl.trim() || null,
           caption: caption.trim(),
           cost: cost ? Number(cost) : undefined,
           ingredients: ingredients.trim() || undefined,
+          hasProcessCuts,
+          hasFinalResult,
+          expertBlurb: expertBlurb.trim() || null,
         },
       }),
     );
@@ -236,33 +307,133 @@ function SubmitDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="font-display">Submit your plate</DialogTitle>
-          <DialogDescription>Show what you cooked. One photo, one shot.</DialogDescription>
+          <DialogTitle className="font-display flex items-center gap-2">
+            {isJudge ? <><Gavel className="w-5 h-5 text-accent" /> Submit your verdict</> : "Submit your plate"}
+          </DialogTitle>
+          <DialogDescription>
+            {isJudge
+              ? "Judge the opposing team's plate. A 7-word verdict unlocks voting."
+              : "No production value needed — just hands, process cuts, and final result."}
+          </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
-          <div className="space-y-2">
-            <Label htmlFor="mediaUrl">Photo URL <span className="text-destructive">*</span></Label>
-            <Input id="mediaUrl" type="url" required placeholder="https://…" value={mediaUrl} onChange={(e) => setMediaUrl(e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="caption">Caption <span className="text-destructive">*</span></Label>
-            <Textarea id="caption" required placeholder="What did you make? Any twists?" rows={3} value={caption} onChange={(e) => setCaption(e.target.value)} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label htmlFor="cost">Cost ($)</Label>
-              <Input id="cost" type="number" step="0.01" min="0" placeholder="12.50" value={cost} onChange={(e) => setCost(e.target.value)} />
+
+        <form onSubmit={handleSubmit} className="space-y-5 pt-2">
+          {/* Submission Quality bar — live-mirrors the server scoring math */}
+          <div className="rounded-xl border border-border bg-secondary/30 p-3 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-eyebrow text-[10px] text-muted-foreground">Submission Quality</span>
+              <span className="font-mono font-semibold tabular-nums">{quality} / 100 pts</span>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="ingredients">Tags / Ingredients</Label>
-              <Input id="ingredients" placeholder="high-protein, spicy" value={ingredients} onChange={(e) => setIngredients(e.target.value)} />
+            <Progress value={quality} className="h-2" />
+            <p className="text-[11px] text-muted-foreground">
+              Base 50 · Blurb +25 · Process +25
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="mediaUrl">
+              {isJudge ? "Photo URL (optional)" : <>Photo URL <span className="text-destructive">*</span></>}
+            </Label>
+            <Input
+              id="mediaUrl" type="url" required={!isJudge}
+              placeholder={isJudge ? "Optional — screenshot of the dish you judged" : "https://…"}
+              value={mediaUrl} onChange={(e) => setMediaUrl(e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="caption">
+              {isJudge ? "Verdict notes" : "Caption"} <span className="text-destructive">*</span>
+            </Label>
+            <Textarea
+              id="caption" required rows={3}
+              placeholder={isJudge ? "What worked, what didn't, and why?" : "What did you make? Any twists?"}
+              value={caption} onChange={(e) => setCaption(e.target.value)}
+            />
+          </div>
+
+          {/* Creation Assistant checklist (PDF §4) — cooks only */}
+          {!isJudge && (
+            <div className="rounded-xl border border-border p-4 space-y-3">
+              <p className="font-eyebrow text-[10px] text-muted-foreground">Creation Assistant</p>
+              <label className="flex items-start gap-3 cursor-pointer">
+                <Checkbox
+                  id="cuts" checked={hasProcessCuts}
+                  onCheckedChange={(v) => setHasProcessCuts(v === true)}
+                />
+                <div className="flex-1 -mt-0.5">
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <Scissors className="w-3.5 h-3.5 text-muted-foreground" /> Showed hands + 3 process cuts
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">Quick prep / cooking / plating cuts.</p>
+                </div>
+              </label>
+              <label className="flex items-start gap-3 cursor-pointer">
+                <Checkbox
+                  id="final" checked={hasFinalResult}
+                  onCheckedChange={(v) => setHasFinalResult(v === true)}
+                />
+                <div className="flex-1 -mt-0.5">
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <Camera className="w-3.5 h-3.5 text-muted-foreground" /> Showed the final plated result
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">A clear shot of the finished dish.</p>
+                </div>
+              </label>
+              <p className="text-[11px] text-muted-foreground pt-1">
+                Both checked → <span className="font-semibold text-foreground">+25 Creation Bonus</span>.
+              </p>
+            </div>
+          )}
+
+          {/* Expert Blurb — required-ish for judges, optional bonus for cooks */}
+          <div className="space-y-2">
+            <Label htmlFor="blurb" className="flex items-center gap-2">
+              <MessageSquareQuote className="w-3.5 h-3.5 text-muted-foreground" />
+              {isJudge ? "Verdict blurb (7 words)" : "Expert Blurb (7 words)"}
+              {!isJudge && <span className="text-[10px] font-normal text-muted-foreground">— optional, +25 pts</span>}
+            </Label>
+            <Input
+              id="blurb"
+              placeholder={isJudge ? "e.g. Bold flavor, sloppy plating, still wins." : "e.g. Crispy outside, juicy inside, perfect bite."}
+              value={expertBlurb}
+              onChange={(e) => setExpertBlurb(e.target.value)}
+              className={cn(blurbOver && "border-destructive")}
+            />
+            <div className="flex items-center justify-between text-[11px]">
+              <span className={cn(
+                "text-muted-foreground",
+                blurbOver && "text-destructive font-semibold",
+                blurbValid && "text-primary",
+              )}>
+                {blurbWordCount} / 7 words
+              </span>
+              {blurbOver && <span className="text-destructive">Trim it — over the 7-word cap.</span>}
             </div>
           </div>
+
+          {!isJudge && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label htmlFor="cost">Cost ($)</Label>
+                <Input id="cost" type="number" step="0.01" min="0" placeholder="12.50" value={cost} onChange={(e) => setCost(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ingredients">Tags / Ingredients</Label>
+                <Input id="ingredients" placeholder="high-protein, spicy" value={ingredients} onChange={(e) => setIngredients(e.target.value)} />
+              </div>
+            </div>
+          )}
+
           <DialogFooter>
-            <Button type="submit" disabled={create.isPending || !mediaUrl.trim() || !caption.trim()} className="font-semibold rounded-xl">
-              {create.isPending ? "Submitting…" : "Submit plate"}
+            <Button type="submit" disabled={create.isPending || !canSubmit} className="font-semibold rounded-xl gap-2">
+              {create.isPending
+                ? "Submitting…"
+                : isJudge
+                  ? <><Gavel className="w-4 h-4" /> Lock in verdict ({quality} pts)</>
+                  : <><Hand className="w-4 h-4" /> Submit plate ({quality} pts)</>}
             </Button>
           </DialogFooter>
         </form>
@@ -351,8 +522,22 @@ export default function ChallengeDetail() {
     );
   }
 
-  const canVote = livePhase === "voting";
+  // PDF "Scoring & Submission Engine" §3 — voting unlocks ONLY when the
+  // phase is "voting" AND every filled role-slot has submitted. Server is
+  // authoritative; we mirror the same rule here so the UI never lights up
+  // a button that the API would reject.
+  const submissionStatus = challenge.submissionStatus;
+  const canVote = livePhase === "voting" && submissionStatus.allSubmitted;
   const myUserId = me?.id;
+  const isJudgeRole = challenge.triRole.isJudge || challenge.triRole.isJudgeB;
+  const ROLE_LABEL_FULL: Record<"founder" | "partner" | "judge" | "judge_b", string> = {
+    founder: "Founder",
+    partner: "Competitor",
+    judge: "Judge A",
+    judge_b: "Judge B",
+  };
+  const missingRoleLabel =
+    submissionStatus.missingRoles.map((r) => ROLE_LABEL_FULL[r]).join(", ");
 
   // Use the server's authoritative leaderboard ranking so the Duel and the
   // "Top Chef" panel never disagree on tie-breaks.
@@ -382,9 +567,9 @@ export default function ChallengeDetail() {
       setSubmitOpen(true);
     } else {
       toast({
-        title: "Cooking is closed",
+        title: isJudgeRole ? "Judging is closed" : "Cooking is closed",
         description:
-          livePhase === "pending" ? "Lock in the Partner and Judge before cooking opens."
+          livePhase === "pending" ? "Lock in the Competitor and both Judges before submissions open."
           : livePhase === "voting" ? "This arena is in the Voting phase."
           : livePhase === "outcome" ? "This arena is in the Outcome phase."
           : "This arena has closed.",
@@ -466,7 +651,13 @@ export default function ChallengeDetail() {
                 {winner.displayName} leads with {winner.voteCount} vote{winner.voteCount === 1 ? "" : "s"}
               </p>
             </div>
-            <img src={winner.mediaUrl} alt="" className="w-12 h-12 rounded-lg object-cover hidden sm:block border border-amber-500/30" />
+            {winner.mediaUrl ? (
+              <img src={winner.mediaUrl} alt="" className="w-12 h-12 rounded-lg object-cover hidden sm:block border border-amber-500/30" />
+            ) : (
+              <div className="w-12 h-12 rounded-lg hidden sm:flex items-center justify-center bg-amber-500/20 border border-amber-500/30">
+                <Gavel className="w-5 h-5 text-amber-700" />
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -677,10 +868,27 @@ export default function ChallengeDetail() {
               </div>
               {!canVote && (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-muted text-muted-foreground text-[11px] font-eyebrow">
-                  <Lock className="w-3 h-3" /> Voting locked in this phase
+                  <Lock className="w-3 h-3" />
+                  {livePhase !== "voting"
+                    ? "Voting locked in this phase"
+                    : `Voting locked — awaiting ${missingRoleLabel || "all 4 nodes"}`}
                 </span>
               )}
             </div>
+            {livePhase === "voting" && !submissionStatus.allSubmitted && (
+              <div className="mb-5 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 flex items-start gap-3">
+                <Lock className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                <div className="flex-1 text-sm">
+                  <p className="font-semibold text-amber-900">
+                    Voting locked — {submissionStatus.submittedCount}/{submissionStatus.requiredCount} nodes have submitted.
+                  </p>
+                  <p className="text-amber-800/90 text-[13px] mt-0.5">
+                    Per the PDF, voting opens once all 4 nodes (Founder + Competitor + both Judges) submit.
+                    Still waiting on <span className="font-semibold">{missingRoleLabel}</span>.
+                  </p>
+                </div>
+              </div>
+            )}
             <div className="relative grid sm:grid-cols-2 gap-5 max-w-5xl">
               <DuelSide
                 s={duelA} label="A" challengeId={id}
@@ -746,7 +954,13 @@ export default function ChallengeDetail() {
                         <div className="w-8 flex items-center justify-center font-display font-semibold">
                           {rankIcon(l.rank) ?? <span className="text-muted-foreground">#{l.rank}</span>}
                         </div>
-                        <img src={l.mediaUrl} alt="" className="w-12 h-12 rounded-lg object-cover border border-border" />
+                        {l.mediaUrl ? (
+                          <img src={l.mediaUrl} alt="" className="w-12 h-12 rounded-lg object-cover border border-border" />
+                        ) : (
+                          <div className="w-12 h-12 rounded-lg flex items-center justify-center bg-secondary border border-border">
+                            <Gavel className="w-5 h-5 text-accent" />
+                          </div>
+                        )}
                         <div className="flex-1 min-w-0">
                           <p className="font-semibold text-sm truncate">{l.displayName}</p>
                           <p className="text-xs text-muted-foreground inline-flex items-center gap-1">
@@ -765,7 +979,12 @@ export default function ChallengeDetail() {
         )}
       </div>
 
-      <SubmitDialog challengeId={id} open={submitOpen} onOpenChange={setSubmitOpen} />
+      <SubmitDialog
+        challengeId={id}
+        open={submitOpen}
+        onOpenChange={setSubmitOpen}
+        isJudge={isJudgeRole}
+      />
 
       {/* PANTRY BAR — persistent commerce hook for sponsored arenas */}
       {showPantryBar && (

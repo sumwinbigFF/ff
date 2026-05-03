@@ -5,6 +5,14 @@ import { ToggleVoteParams, ToggleVoteResponse } from "@workspace/api-zod";
 import { computePhase } from "../lib/lifecycle";
 import { canAccessChallenge } from "../lib/privateAccess";
 import { voteWeightFor } from "../lib/elite";
+import { getSubmissionStatus } from "../lib/challengeQueries";
+
+const ROLE_LABEL: Record<"founder" | "partner" | "judge" | "judge_b", string> = {
+  founder: "Founder",
+  partner: "Competitor",
+  judge: "Judge A",
+  judge_b: "Judge B",
+};
 
 const router: IRouter = Router();
 
@@ -52,6 +60,23 @@ router.post("/submissions/:submissionId/vote", requireClaimed, async (req, res):
       : phase === "outcome" ? "Voting is closed — this arena is in the Outcome phase."
       : "This battle is over.";
     res.status(400).json({ error: reason });
+    return;
+  }
+  // PDF "Scoring & Submission Engine" §3 — voting stays locked until 100%
+  // of the filled role-slots have submitted their content. We name the
+  // missing nodes so the UI can prompt the right person.
+  const status = await getSubmissionStatus(row.challenge.id, {
+    founderId: row.challenge.founderId,
+    partnerId: row.challenge.partnerId,
+    judgeId: row.challenge.judgeId,
+    judgeBId: row.challenge.judgeBId,
+  });
+  if (!status.allSubmitted) {
+    const missing = status.missingRoles.map((r) => ROLE_LABEL[r]).join(", ");
+    res.status(400).json({
+      error: `Voting locks until all ${status.requiredCount} nodes submit — still waiting on ${missing}.`,
+      code: "vote_gate_submissions_pending",
+    });
     return;
   }
   if (row.submission.userId === req.userId) {

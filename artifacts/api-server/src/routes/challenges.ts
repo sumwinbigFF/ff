@@ -15,6 +15,7 @@ import {
 import {
   getChallengesWithStats,
   getSubmissionsWithVotes,
+  getSubmissionStatus,
   getChallengeLeaderboard,
   refreshChallengeStatuses,
   buildTriRole,
@@ -189,6 +190,12 @@ router.get("/challenges/:id", async (req, res): Promise<void> => {
     row.challenges.judgeBId,
   ]);
   const triRole = buildTriRole(row.challenges, req.userId, nameById);
+  const submissionStatus = await getSubmissionStatus(params.data.id, {
+    founderId: row.challenges.founderId,
+    partnerId: row.challenges.partnerId,
+    judgeId: row.challenges.judgeId,
+    judgeBId: row.challenges.judgeBId,
+  });
 
   res.json(
     GetChallengeResponse.parse({
@@ -211,6 +218,7 @@ router.get("/challenges/:id", async (req, res): Promise<void> => {
       coverImage,
       submissionCount,
       voteCount,
+      submissionStatus,
       category: row.source_links.category,
       entryVelocity,
       topBlurbBody: topBlurb?.body ?? null,

@@ -42,7 +42,14 @@ export default function Winners() {
               <Link key={`${w.challengeId}-${w.submissionId}`} href={`/challenges/${w.challengeId}`}>
                 <Card className="overflow-hidden border-2 cursor-pointer hover:shadow-2xl hover:-translate-y-1 transition-all duration-200 group">
                   <div className="aspect-square bg-muted overflow-hidden relative">
-                    <img src={w.mediaUrl} alt={w.caption} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    {w.mediaUrl ? (
+                      <img src={w.mediaUrl} alt={w.caption} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-secondary/40 text-muted-foreground p-4 text-center">
+                        <span className="text-[10px] font-eyebrow uppercase tracking-widest text-accent">Judge Verdict</span>
+                        <span className="text-sm font-display font-semibold leading-snug line-clamp-3">"{w.caption}"</span>
+                      </div>
+                    )}
                     <div className="absolute top-3 left-3">
                       <Badge className="gap-1 bg-yellow-500 text-yellow-950 hover:bg-yellow-500 uppercase font-bold tracking-wider text-[10px] border-0">
                         <Crown className="w-3 h-3" /> Winner

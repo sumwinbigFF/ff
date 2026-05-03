@@ -416,7 +416,10 @@ export const GetDailyWinnersResponse = zod.object({
       submissionId: zod.number(),
       userId: zod.string(),
       displayName: zod.string(),
-      mediaUrl: zod.string(),
+      mediaUrl: zod
+        .string()
+        .nullable()
+        .describe("Plate photo URL. Null when a judge verdict won the day."),
       caption: zod.string(),
       voteCount: zod.number(),
       date: zod.string(),
@@ -553,11 +556,39 @@ export const GetChallengeResponse = zod.object({
       challengeId: zod.number(),
       userId: zod.string(),
       displayName: zod.string(),
-      mediaUrl: zod.string(),
+      mediaUrl: zod
+        .string()
+        .nullable()
+        .describe(
+          "Plate photo \/ 60-second cook video URL. Null for judge verdicts (judges contribute a 7-word `expertBlurb` instead of a media artifact).",
+        ),
       caption: zod.string(),
       cost: zod.number().nullable(),
       ingredients: zod.string().nullable(),
-      pointsEarned: zod.number(),
+      hasProcessCuts: zod
+        .boolean()
+        .describe(
+          "Cook attested they showed hands + 3 process cuts (per Creation Assistant checklist).",
+        ),
+      hasFinalResult: zod
+        .boolean()
+        .describe("Cook attested they showed the final plated result."),
+      expertBlurb: zod
+        .string()
+        .nullable()
+        .describe(
+          "7-word-max Expert Blurb (≤80 chars). Drives the 25pt Engagement Bonus.",
+        ),
+      totalScore: zod
+        .number()
+        .describe(
+          "Auto-computed at submission time. Base 50 + Blurb 25 + Creation 25 = 100 max.",
+        ),
+      pointsEarned: zod
+        .number()
+        .describe(
+          "Mirrors totalScore — kept for back-compat with the leaderboard view.",
+        ),
       voteCount: zod.number(),
       hasVoted: zod.boolean(),
       createdAt: zod.coerce.date(),
@@ -569,11 +600,42 @@ export const GetChallengeResponse = zod.object({
       submissionId: zod.number(),
       userId: zod.string(),
       displayName: zod.string(),
-      mediaUrl: zod.string(),
+      mediaUrl: zod
+        .string()
+        .nullable()
+        .describe(
+          "Plate photo URL. Null when a judge verdict (no media) lands in the leaderboard.",
+        ),
       caption: zod.string(),
       voteCount: zod.number(),
     }),
   ),
+  submissionStatus: zod
+    .object({
+      founderSubmitted: zod.boolean(),
+      partnerSubmitted: zod.boolean(),
+      judgeSubmitted: zod.boolean(),
+      judgeBSubmitted: zod.boolean(),
+      submittedCount: zod.number(),
+      requiredCount: zod
+        .number()
+        .describe(
+          "Number of role slots filled on the Tri-Role (4 once activated).",
+        ),
+      allSubmitted: zod
+        .boolean()
+        .describe(
+          "True iff every required node has at least one submission. Mirrors the server-side vote gate.",
+        ),
+      missingRoles: zod
+        .array(zod.enum(["founder", "partner", "judge", "judge_b"]))
+        .describe(
+          "Roles that still owe a submission. Empty when allSubmitted is true.",
+        ),
+    })
+    .describe(
+      "Per-node submission tracker. Voting unlocks only when every required node has submitted (PDF §3).",
+    ),
   createdAt: zod.coerce.date(),
 });
 
@@ -631,7 +693,12 @@ export const GetChallengeLeaderboardResponseItem = zod.object({
   submissionId: zod.number(),
   userId: zod.string(),
   displayName: zod.string(),
-  mediaUrl: zod.string(),
+  mediaUrl: zod
+    .string()
+    .nullable()
+    .describe(
+      "Plate photo URL. Null when a judge verdict (no media) lands in the leaderboard.",
+    ),
   caption: zod.string(),
   voteCount: zod.number(),
 });
@@ -651,11 +718,39 @@ export const ListSubmissionsResponseItem = zod.object({
   challengeId: zod.number(),
   userId: zod.string(),
   displayName: zod.string(),
-  mediaUrl: zod.string(),
+  mediaUrl: zod
+    .string()
+    .nullable()
+    .describe(
+      "Plate photo \/ 60-second cook video URL. Null for judge verdicts (judges contribute a 7-word `expertBlurb` instead of a media artifact).",
+    ),
   caption: zod.string(),
   cost: zod.number().nullable(),
   ingredients: zod.string().nullable(),
-  pointsEarned: zod.number(),
+  hasProcessCuts: zod
+    .boolean()
+    .describe(
+      "Cook attested they showed hands + 3 process cuts (per Creation Assistant checklist).",
+    ),
+  hasFinalResult: zod
+    .boolean()
+    .describe("Cook attested they showed the final plated result."),
+  expertBlurb: zod
+    .string()
+    .nullable()
+    .describe(
+      "7-word-max Expert Blurb (≤80 chars). Drives the 25pt Engagement Bonus.",
+    ),
+  totalScore: zod
+    .number()
+    .describe(
+      "Auto-computed at submission time. Base 50 + Blurb 25 + Creation 25 = 100 max.",
+    ),
+  pointsEarned: zod
+    .number()
+    .describe(
+      "Mirrors totalScore — kept for back-compat with the leaderboard view.",
+    ),
   voteCount: zod.number(),
   hasVoted: zod.boolean(),
   createdAt: zod.coerce.date(),
@@ -669,11 +764,37 @@ export const CreateSubmissionParams = zod.object({
   challengeId: zod.coerce.number(),
 });
 
+export const createSubmissionBodyHasProcessCutsDefault = false;
+export const createSubmissionBodyHasFinalResultDefault = false;
+
 export const CreateSubmissionBody = zod.object({
-  mediaUrl: zod.string(),
+  mediaUrl: zod
+    .string()
+    .nullish()
+    .describe(
+      "Required for cooks (founder + partner). May be omitted by judges, who submit a verdict via `expertBlurb`.",
+    ),
   caption: zod.string(),
   cost: zod.number().nullish(),
   ingredients: zod.string().nullish(),
+  hasProcessCuts: zod
+    .boolean()
+    .default(createSubmissionBodyHasProcessCutsDefault)
+    .describe(
+      'Creation Assistant checklist — \"Show your hands + 3 process cuts\".',
+    ),
+  hasFinalResult: zod
+    .boolean()
+    .default(createSubmissionBodyHasFinalResultDefault)
+    .describe(
+      'Creation Assistant checklist — \"Show the final plated result\".',
+    ),
+  expertBlurb: zod
+    .string()
+    .nullish()
+    .describe(
+      "7-word-max blurb. Server rejects >7 words. Drives the 25pt Engagement Bonus and is required for judge verdicts.",
+    ),
 });
 
 /**

@@ -1166,6 +1166,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LeaderboardEntry"
+        submissionStatus:
+          $ref: "#/components/schemas/SubmissionStatus"
         createdAt:
           type: string
           format: date-time
@@ -1196,6 +1198,7 @@ components:
         - sourceLink
         - submissions
         - leaderboard
+        - submissionStatus
         - createdAt
 
     SubmissionWithVotes:
@@ -1210,15 +1213,29 @@ components:
         displayName:
           type: string
         mediaUrl:
-          type: string
+          type: ["string", "null"]
+          description: Plate photo / 60-second cook video URL. Null for judge verdicts (judges contribute a 7-word `expertBlurb` instead of a media artifact).
         caption:
           type: string
         cost:
           type: ["number", "null"]
         ingredients:
           type: ["string", "null"]
+        hasProcessCuts:
+          type: boolean
+          description: Cook attested they showed hands + 3 process cuts (per Creation Assistant checklist).
+        hasFinalResult:
+          type: boolean
+          description: Cook attested they showed the final plated result.
+        expertBlurb:
+          type: ["string", "null"]
+          description: 7-word-max Expert Blurb (≤80 chars). Drives the 25pt Engagement Bonus.
+        totalScore:
+          type: integer
+          description: Auto-computed at submission time. Base 50 + Blurb 25 + Creation 25 = 100 max.
         pointsEarned:
           type: integer
+          description: Mirrors totalScore — kept for back-compat with the leaderboard view.
         voteCount:
           type: integer
         hasVoted:
@@ -1235,6 +1252,10 @@ components:
         - caption
         - cost
         - ingredients
+        - hasProcessCuts
+        - hasFinalResult
+        - expertBlurb
+        - totalScore
         - pointsEarned
         - voteCount
         - hasVoted
@@ -1244,16 +1265,63 @@ components:
       type: object
       properties:
         mediaUrl:
-          type: string
+          type: ["string", "null"]
+          description: Required for cooks (founder + partner). May be omitted by judges, who submit a verdict via `expertBlurb`.
         caption:
           type: string
         cost:
           type: ["number", "null"]
         ingredients:
           type: ["string", "null"]
+        hasProcessCuts:
+          type: boolean
+          description: Creation Assistant checklist — "Show your hands + 3 process cuts".
+          default: false
+        hasFinalResult:
+          type: boolean
+          description: Creation Assistant checklist — "Show the final plated result".
+          default: false
+        expertBlurb:
+          type: ["string", "null"]
+          description: 7-word-max blurb. Server rejects >7 words. Drives the 25pt Engagement Bonus and is required for judge verdicts.
       required:
-        - mediaUrl
         - caption
+
+    SubmissionStatus:
+      type: object
+      description: Per-node submission tracker. Voting unlocks only when every required node has submitted (PDF §3).
+      properties:
+        founderSubmitted:
+          type: boolean
+        partnerSubmitted:
+          type: boolean
+        judgeSubmitted:
+          type: boolean
+        judgeBSubmitted:
+          type: boolean
+        submittedCount:
+          type: integer
+        requiredCount:
+          type: integer
+          description: Number of role slots filled on the Tri-Role (4 once activated).
+        allSubmitted:
+          type: boolean
+          description: True iff every required node has at least one submission. Mirrors the server-side vote gate.
+        missingRoles:
+          type: array
+          items:
+            type: string
+            enum: [founder, partner, judge, judge_b]
+          description: Roles that still owe a submission. Empty when allSubmitted is true.
+      required:
+        - founderSubmitted
+        - partnerSubmitted
+        - judgeSubmitted
+        - judgeBSubmitted
+        - submittedCount
+        - requiredCount
+        - allSubmitted
+        - missingRoles
 
     LeaderboardEntry:
       type: object
@@ -1267,7 +1335,8 @@ components:
         displayName:
           type: string
         mediaUrl:
-          type: string
+          type: ["string", "null"]
+          description: Plate photo URL. Null when a judge verdict (no media) lands in the leaderboard.
         caption:
           type: string
         voteCount:
@@ -1696,7 +1765,8 @@ components:
         displayName:
           type: string
         mediaUrl:
-          type: string
+          type: ["string", "null"]
+          description: Plate photo URL. Null when a judge verdict won the day.
         caption:
           type: string
         voteCount:

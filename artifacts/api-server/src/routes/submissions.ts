@@ -11,6 +11,7 @@ import { getSubmissionsWithVotes, refreshChallengeStatuses } from "../lib/challe
 import { evaluateUserBadges, updateStreak } from "../lib/badges";
 import { computePhase } from "../lib/lifecycle";
 import { canAccessChallenge, loadAccessibleChallenge } from "../lib/privateAccess";
+import { BLURB_WORD_LIMIT, computeSubmissionScore, countWords } from "../lib/scoring";
 
 const router: IRouter = Router();
 
@@ -59,6 +60,25 @@ router.post("/challenges/:challengeId/submissions", requireClaimed, async (req, 
   await refreshChallengeStatuses();
   const cost = parsed.data.cost != null ? String(parsed.data.cost) : null;
 
+  // PDF "Scoring & Submission Engine" §1 — Expert Blurb is hard-capped at
+  // 7 words. We reject anything longer up-front so cooks get a precise
+  // error instead of silently losing the bonus on the server.
+  const rawBlurb = (parsed.data.expertBlurb ?? "").trim();
+  if (rawBlurb && countWords(rawBlurb) > BLURB_WORD_LIMIT) {
+    res.status(400).json({
+      error: `Expert Blurb is capped at ${BLURB_WORD_LIMIT} words. Trim it down to keep the bonus.`,
+    });
+    return;
+  }
+  const expertBlurb = rawBlurb || null;
+  const hasProcessCuts = parsed.data.hasProcessCuts ?? false;
+  const hasFinalResult = parsed.data.hasFinalResult ?? false;
+  const totalScore = computeSubmissionScore({ hasProcessCuts, hasFinalResult, expertBlurb });
+  // Cooks (founder + partner) must always supply a plate photo. Judges may
+  // submit a verdict without a media URL — in that case the blurb is the
+  // artifact and we keep mediaUrl null in the row.
+  const mediaUrl = parsed.data.mediaUrl?.trim() || null;
+
   // Lock the challenge row inside a transaction so the count-then-insert is
   // atomic per challenge — two concurrent submissions cannot both pass the
   // maxSubmissionsPerUser cap.
@@ -67,14 +87,23 @@ router.post("/challenges/:challengeId/submissions", requireClaimed, async (req, 
       id: number; status: string; start_at: Date; end_at: Date;
       max_submissions_per_user: number | null;
       tri_role_complete_at: Date | null;
+      founder_id: string | null; partner_id: string | null;
+      judge_id: string | null; judge_b_id: string | null;
     }>(sql`
-      SELECT id, status, start_at, end_at, max_submissions_per_user, tri_role_complete_at
+      SELECT id, status, start_at, end_at, max_submissions_per_user,
+             tri_role_complete_at, founder_id, partner_id, judge_id, judge_b_id
       FROM challenges
       WHERE id = ${params.data.challengeId}
       FOR UPDATE
     `);
     const challenge = (lockRows as unknown as {
-      rows: { id: number; status: string; start_at: Date; end_at: Date; max_submissions_per_user: number | null; tri_role_complete_at: Date | null }[];
+      rows: {
+        id: number; status: string; start_at: Date; end_at: Date;
+        max_submissions_per_user: number | null;
+        tri_role_complete_at: Date | null;
+        founder_id: string | null; partner_id: string | null;
+        judge_id: string | null; judge_b_id: string | null;
+      }[];
     }).rows[0];
     if (!challenge) return { kind: "notFound" as const };
     const phase = computePhase(
@@ -112,20 +141,50 @@ router.post("/challenges/:challengeId/submissions", requireClaimed, async (req, 
         return { kind: "arenaFull" as const };
       }
     }
+    // PDF "Scoring & Submission Engine" §3 — server-authoritative role gate.
+    // Cooks (founder + partner) MUST include a plate photo (mediaUrl). Judges
+    // (judge_a + judge_b) may submit a verdict-only row carrying just the
+    // 7-word Expert Blurb. Any other user (e.g. a public-arena drop-in cook)
+    // is treated as a cook for this purpose.
+    const isJudge =
+      req.userId === challenge.judge_id || req.userId === challenge.judge_b_id;
+    if (!isJudge && !mediaUrl) {
+      return { kind: "needsMedia" as const };
+    }
+    if (isJudge && !mediaUrl && !expertBlurb) {
+      return { kind: "needsVerdict" as const };
+    }
     const [submission] = await tx
       .insert(submissionsTable)
       .values({
         challengeId: params.data.challengeId,
         userId: req.userId,
-        mediaUrl: parsed.data.mediaUrl,
+        mediaUrl,
         caption: parsed.data.caption,
         cost,
         ingredients: parsed.data.ingredients ?? null,
-        pointsEarned: 5,
+        hasProcessCuts,
+        hasFinalResult,
+        expertBlurb,
+        totalScore,
+        pointsEarned: totalScore,
       })
       .returning();
     return { kind: "ok" as const, submission };
   });
+
+  if (txResult.kind === "needsMedia") {
+    res.status(400).json({
+      error: "Cooks must include a plate photo. Paste a Photo URL to submit.",
+    });
+    return;
+  }
+  if (txResult.kind === "needsVerdict") {
+    res.status(400).json({
+      error: "Add a 7-word Expert Blurb (or a photo) to lock in your verdict.",
+    });
+    return;
+  }
 
   if (txResult.kind === "notFound") {
     res.status(404).json({ error: "Challenge not found" });
@@ -155,10 +214,12 @@ router.post("/challenges/:challengeId/submissions", requireClaimed, async (req, 
   }
   const submission = txResult.submission;
 
+  // PDF §2 — user's running points balance grows by the *computed* score
+  // (50/75/100), not the legacy flat +5. submissionCount is still +1.
   await db
     .update(usersTable)
     .set({
-      points: sql`${usersTable.points} + 5`,
+      points: sql`${usersTable.points} + ${submission.totalScore}`,
       submissionCount: sql`${usersTable.submissionCount} + 1`,
     })
     .where(eq(usersTable.id, req.userId));

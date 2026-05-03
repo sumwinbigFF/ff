@@ -356,12 +356,28 @@ export interface SubmissionWithVotes {
   challengeId: number;
   userId: string;
   displayName: string;
-  mediaUrl: string;
+  /**
+   * Plate photo / 60-second cook video URL. Null for judge verdicts (judges contribute a 7-word `expertBlurb` instead of a media artifact).
+   * @nullable
+   */
+  mediaUrl: string | null;
   caption: string;
   /** @nullable */
   cost: number | null;
   /** @nullable */
   ingredients: string | null;
+  /** Cook attested they showed hands + 3 process cuts (per Creation Assistant checklist). */
+  hasProcessCuts: boolean;
+  /** Cook attested they showed the final plated result. */
+  hasFinalResult: boolean;
+  /**
+   * 7-word-max Expert Blurb (≤80 chars). Drives the 25pt Engagement Bonus.
+   * @nullable
+   */
+  expertBlurb: string | null;
+  /** Auto-computed at submission time. Base 50 + Blurb 25 + Creation 25 = 100 max. */
+  totalScore: number;
+  /** Mirrors totalScore — kept for back-compat with the leaderboard view. */
   pointsEarned: number;
   voteCount: number;
   hasVoted: boolean;
@@ -373,9 +389,40 @@ export interface LeaderboardEntry {
   submissionId: number;
   userId: string;
   displayName: string;
-  mediaUrl: string;
+  /**
+   * Plate photo URL. Null when a judge verdict (no media) lands in the leaderboard.
+   * @nullable
+   */
+  mediaUrl: string | null;
   caption: string;
   voteCount: number;
+}
+
+export type SubmissionStatusMissingRolesItem =
+  (typeof SubmissionStatusMissingRolesItem)[keyof typeof SubmissionStatusMissingRolesItem];
+
+export const SubmissionStatusMissingRolesItem = {
+  founder: "founder",
+  partner: "partner",
+  judge: "judge",
+  judge_b: "judge_b",
+} as const;
+
+/**
+ * Per-node submission tracker. Voting unlocks only when every required node has submitted (PDF §3).
+ */
+export interface SubmissionStatus {
+  founderSubmitted: boolean;
+  partnerSubmitted: boolean;
+  judgeSubmitted: boolean;
+  judgeBSubmitted: boolean;
+  submittedCount: number;
+  /** Number of role slots filled on the Tri-Role (4 once activated). */
+  requiredCount: number;
+  /** True iff every required node has at least one submission. Mirrors the server-side vote gate. */
+  allSubmitted: boolean;
+  /** Roles that still owe a submission. Empty when allSubmitted is true. */
+  missingRoles: SubmissionStatusMissingRolesItem[];
 }
 
 export interface ChallengeDetail {
@@ -415,16 +462,30 @@ export interface ChallengeDetail {
   sourceLink: SourceLink;
   submissions: SubmissionWithVotes[];
   leaderboard: LeaderboardEntry[];
+  submissionStatus: SubmissionStatus;
   createdAt: string;
 }
 
 export interface CreateSubmissionBody {
-  mediaUrl: string;
+  /**
+   * Required for cooks (founder + partner). May be omitted by judges, who submit a verdict via `expertBlurb`.
+   * @nullable
+   */
+  mediaUrl?: string | null;
   caption: string;
   /** @nullable */
   cost?: number | null;
   /** @nullable */
   ingredients?: string | null;
+  /** Creation Assistant checklist — "Show your hands + 3 process cuts". */
+  hasProcessCuts?: boolean;
+  /** Creation Assistant checklist — "Show the final plated result". */
+  hasFinalResult?: boolean;
+  /**
+   * 7-word-max blurb. Server rejects >7 words. Drives the 25pt Engagement Bonus and is required for judge verdicts.
+   * @nullable
+   */
+  expertBlurb?: string | null;
 }
 
 export interface VoteResult {
@@ -675,7 +736,11 @@ export interface DailyWinner {
   submissionId: number;
   userId: string;
   displayName: string;
-  mediaUrl: string;
+  /**
+   * Plate photo URL. Null when a judge verdict won the day.
+   * @nullable
+   */
+  mediaUrl: string | null;
   caption: string;
   voteCount: number;
   date: string;
