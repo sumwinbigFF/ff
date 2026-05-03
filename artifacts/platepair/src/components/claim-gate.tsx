@@ -5,8 +5,9 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { Sparkles, Mail, Loader2 } from "lucide-react";
+import { Sparkles, Mail, Loader2, Ticket } from "lucide-react";
 
 // PDF#6 — Action gate. Submit / Vote / Blurb / Complete-Vibe-Plan / Bagel /
 // Eclair / Survey / Source-link / Offer / Invite all route through this
@@ -47,6 +48,10 @@ export function ClaimGateProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [claimed, setClaimed] = useState(false);
   const [oauthBusy, setOauthBusy] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
+  const [inviteCode, setInviteCode] = useState("");
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteApplied, setInviteApplied] = useState(false);
   const pendingRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -147,6 +152,37 @@ export function ClaimGateProvider({ children }: { children: ReactNode }) {
     openSignIn({});
   }
 
+  // Manual invite-code path. Same backend as ?ref= URL capture — the
+  // session middleware just stamps the value into the ref cookie, so any
+  // referrer-credit logic that reads getReferralCookie() works
+  // automatically. Lets users redeem codes shared via DM/text without a
+  // full URL.
+  async function applyInviteCode() {
+    const code = inviteCode.trim();
+    if (!code || inviteBusy) return;
+    setInviteBusy(true);
+    try {
+      const r = await fetch(
+        `${basePath}/api/users/me?ref=${encodeURIComponent(code)}`,
+        { credentials: "include" },
+      );
+      if (!r.ok) throw new Error("bad response");
+      setInviteApplied(true);
+      toast({
+        title: "Invite code attached",
+        description: "We'll credit your friend when you finish signing in.",
+      });
+    } catch {
+      toast({
+        title: "Could not apply that code",
+        description: "Double-check the code with whoever invited you.",
+        variant: "destructive",
+      });
+    } finally {
+      setInviteBusy(false);
+    }
+  }
+
   return (
     <ClaimGateContext.Provider value={require}>
       {children}
@@ -200,6 +236,51 @@ export function ClaimGateProvider({ children }: { children: ReactNode }) {
             <p className="text-[11px] text-muted-foreground text-center mt-1">
               Free forever. No spam. Your guest progress stays attached.
             </p>
+            <div className="border-t border-border/60 pt-2 mt-1">
+              {!showInvite && !inviteApplied && (
+                <button
+                  type="button"
+                  className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 mx-auto"
+                  onClick={() => setShowInvite(true)}
+                  data-testid="claim-gate-invite-toggle"
+                >
+                  <Ticket className="w-3.5 h-3.5" />
+                  Did someone invite you? Paste their code
+                </button>
+              )}
+              {inviteApplied && (
+                <p className="text-xs text-primary text-center inline-flex items-center justify-center gap-1.5 w-full">
+                  <Ticket className="w-3.5 h-3.5" />
+                  Invite code attached — finish signing in to credit your friend.
+                </p>
+              )}
+              {showInvite && !inviteApplied && (
+                <div className="flex gap-2 items-center">
+                  <Input
+                    value={inviteCode}
+                    onChange={(e) => setInviteCode(e.target.value)}
+                    placeholder="Paste invite code"
+                    className="h-9 text-sm"
+                    data-testid="claim-gate-invite-input"
+                    autoFocus
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") applyInviteCode();
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="h-9 rounded-lg shrink-0"
+                    onClick={applyInviteCode}
+                    disabled={!inviteCode.trim() || inviteBusy}
+                    data-testid="claim-gate-invite-apply"
+                  >
+                    {inviteBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Apply"}
+                  </Button>
+                </div>
+              )}
+            </div>
           </div>
         </DialogContent>
       </Dialog>
