@@ -26,7 +26,8 @@ type Pack = keyof typeof PACK_PRICE_CENTS;
 
 const router: IRouter = Router();
 
-router.post("/checkout/elite-pack", async (req, res): Promise<void> => {
+import { requireClaimed } from "../middlewares/requireClaimed";
+router.post("/checkout/elite-pack", requireClaimed, async (req, res): Promise<void> => {
   const stripe = getStripe();
   if (!stripe) {
     res.status(503).json({

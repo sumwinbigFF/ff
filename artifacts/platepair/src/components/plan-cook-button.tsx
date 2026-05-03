@@ -15,6 +15,7 @@ import {
 import { CalendarClock, MapPin, Sparkles, Lock } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
+import { useClaimGate } from "@/components/claim-gate";
 import { cn } from "@/lib/utils";
 
 // PDF#5 §1 — One-button bridge from "I saw this" to "I'm cooking it".
@@ -41,6 +42,7 @@ export function PlanCookButton({
   const { t } = useI18n();
   const { data: me } = useGetMe();
   const { toast } = useToast();
+  const requireClaim = useClaimGate();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState<string>(existingPlan?.targetDate ?? todayISO());
@@ -71,9 +73,11 @@ export function PlanCookButton({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!where.trim() || !date) return;
-    upsert.mutate({
-      id: challengeId,
-      data: { targetDate: date, locationLabel: where.trim() },
+    requireClaim(() => {
+      upsert.mutate({
+        id: challengeId,
+        data: { targetDate: date, locationLabel: where.trim() },
+      });
     });
   }
 

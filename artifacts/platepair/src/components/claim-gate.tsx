@@ -135,10 +135,11 @@ export function ClaimGateProvider({ children }: { children: ReactNode }) {
 
   function continueWithEmail() {
     setOpen(false);
-    openSignIn({
-      forceRedirectUrl: window.location.href,
-      signUpForceRedirectUrl: window.location.href,
-    });
+    // No forceRedirectUrl: Clerk's modal closes in-place on success and
+    // leaves the React tree mounted, so pendingRef survives. Passing a
+    // forceRedirectUrl would trigger a full window.location.assign and
+    // wipe the queued action.
+    openSignIn({});
   }
 
   return (
