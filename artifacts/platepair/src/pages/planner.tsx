@@ -45,7 +45,10 @@ export default function PlannerPage() {
     },
   });
 
-  const isElite = !!me?.isElite;
+  // PDF#6 — Pro Vibe coaching tiles (eliteAdvice + alternativeDateAdvice)
+  // unlock for ANY paying surface: full Elite (Eclair / referral) OR Vibe+
+  // (Bagel pack). The /me payload exposes both flags computed server-side.
+  const isElite = !!me?.isVibePlus;
   const tickets = data?.fineFeudTickets ?? me?.fineFeudTickets ?? 0;
 
   return (

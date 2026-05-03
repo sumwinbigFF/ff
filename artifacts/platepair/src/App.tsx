@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ClerkProvider, SignIn, SignUp } from "@clerk/react";
+import { ClerkProvider, SignIn, SignUp, AuthenticateWithRedirectCallback } from "@clerk/react";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Navbar } from "@/components/layout/navbar";
@@ -55,6 +55,21 @@ function SignInPage() {
   );
 }
 
+// PDF#6 — Clerk OAuth (Google) round-trips through this route. The
+// AuthenticateWithRedirectCallback component hands the URL back to Clerk
+// to finalize the session, then forwards to the origin page so the
+// claim-gate's pending action can replay seamlessly.
+function SSOCallbackPage() {
+  return (
+    <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center">
+      <AuthenticateWithRedirectCallback
+        signInFallbackRedirectUrl={basePath || "/"}
+        signUpFallbackRedirectUrl={basePath || "/"}
+      />
+    </div>
+  );
+}
+
 function SignUpPage() {
   return (
     <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center bg-background px-4 py-12">
@@ -80,6 +95,7 @@ function Router() {
           <Route path="/winners" component={Winners} />
           <Route path="/sign-in/*?" component={SignInPage} />
           <Route path="/sign-up/*?" component={SignUpPage} />
+          <Route path="/sso-callback" component={SSOCallbackPage} />
           <Route component={NotFound} />
         </Switch>
       </main>

@@ -39,9 +39,15 @@ router.post("/checkout/elite-pack", async (req, res): Promise<void> => {
     res.status(400).json({ error: "pack must be 'bagel' or 'eclair'" });
     return;
   }
-  const origin =
-    (req.headers["x-forwarded-proto"] ? `${req.headers["x-forwarded-proto"]}://` : "https://") +
-    (req.headers["x-forwarded-host"] ?? req.headers.host ?? "localhost");
+  // Prefer the platform-provided canonical domain over request headers
+  // (which can be spoofed by a malicious caller). REPLIT_DOMAINS is a
+  // comma-separated list maintained by Replit; the first entry is the
+  // primary public domain.
+  const replitDomain = (process.env.REPLIT_DOMAINS ?? "").split(",")[0]?.trim();
+  const origin = replitDomain
+    ? `https://${replitDomain}`
+    : (req.headers["x-forwarded-proto"] ? `${req.headers["x-forwarded-proto"]}://` : "https://") +
+      (req.headers["x-forwarded-host"] ?? req.headers.host ?? "localhost");
   const basePath = process.env.BASE_PATH ?? "";
   try {
     const session = await stripe.checkout.sessions.create({

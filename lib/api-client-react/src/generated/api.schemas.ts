@@ -61,9 +61,12 @@ export interface User {
   nextTier: UserNextTier;
   /** How many more referrals to unlock the next tier (0 if at top). */
   nextTierRemaining: number;
-  /** PDF#4 §4 — FineFeud Elite tier. True when proArchitect or proUntil > now. Unlocks 5x voting power, unlimited weekly battles, Top-100 leaderboard visibility, and Pro prep details on every Arena.
+  /** PDF#4 §4 — FineFeud Elite tier. True when proArchitect, eliteUntil > now, or masterArchitect. Unlocks 5x voting power, unlimited weekly battles, Top-100 leaderboard visibility, and Pro prep details on every Arena.
    */
   isElite: boolean;
+  /** PDF#6 — Vibe+ surface (Bagel pack OR full Elite). True when isElite OR proUntil > now. Gates the planner's Pro Vibe coaching tiles.
+   */
+  isVibePlus: boolean;
   /** Arenas this user has founded in the last 7 days. Used to enforce the free-tier weekly cap (1/week unless Elite).
    */
   weeklyArenasFounded: number;

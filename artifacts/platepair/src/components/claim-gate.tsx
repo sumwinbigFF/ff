@@ -5,6 +5,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 import { Sparkles, Mail, Loader2 } from "lucide-react";
 
 // PDF#6 — Action gate. Submit / Vote / Blurb / Complete-Vibe-Plan / Bagel /
@@ -25,16 +26,15 @@ export function useClaimGate(): RequireClaim {
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
-async function claimAccount(): Promise<{ linkedUserId?: string; alreadyClaimed?: boolean }> {
+async function claimAccount(): Promise<boolean> {
   try {
     const r = await fetch(`${basePath}/api/users/claim`, {
       method: "POST",
       credentials: "include",
     });
-    if (!r.ok) return {};
-    return (await r.json()) as { linkedUserId?: string; alreadyClaimed?: boolean };
+    return r.ok;
   } catch {
-    return {};
+    return false;
   }
 }
 
@@ -43,6 +43,7 @@ export function ClaimGateProvider({ children }: { children: ReactNode }) {
   const { signIn } = useSignIn();
   const { openSignIn } = useClerk();
   const qc = useQueryClient();
+  const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [claimed, setClaimed] = useState(false);
   const [oauthBusy, setOauthBusy] = useState(false);
@@ -51,14 +52,27 @@ export function ClaimGateProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isLoaded || !isSignedIn || claimed) return;
     setClaimed(true);
-    claimAccount().then(() => {
+    claimAccount().then((ok) => {
       qc.invalidateQueries();
       const action = pendingRef.current;
       pendingRef.current = null;
       setOpen(false);
+      if (!ok) {
+        if (action) {
+          // Hard requirement: claim must succeed before ANY privileged action
+          // is replayed. Otherwise the action would fire under the wrong
+          // ff_uid and the user's anonymous progress would be orphaned.
+          toast({
+            title: "Could not link your account",
+            description: "Please refresh and try again.",
+            variant: "destructive",
+          });
+        }
+        return;
+      }
       if (action) action();
     });
-  }, [isLoaded, isSignedIn, claimed, qc]);
+  }, [isLoaded, isSignedIn, claimed, qc, toast]);
 
   const require = useCallback<RequireClaim>(
     (action) => {
@@ -80,13 +94,42 @@ export function ClaimGateProvider({ children }: { children: ReactNode }) {
   async function continueWithGoogle() {
     if (!signIn) return;
     setOauthBusy(true);
+    // Open a popup for OAuth so the host page (and our pending-action
+    // closure in pendingRef) survives — a top-level redirect would
+    // tear down the React tree and lose the queued action.
+    const popup = window.open(
+      "about:blank",
+      "ff-google-auth",
+      "width=520,height=640,menubar=no,toolbar=no,location=no",
+    );
     try {
       await signIn.sso({
         strategy: "oauth_google",
+        popup: popup ?? undefined,
         redirectUrl: `${basePath || ""}/sso-callback`,
         redirectCallbackUrl: window.location.href,
       });
+      // Popup-mode resolves on success; useUser will flip → useEffect above
+      // fires claim + replays pendingRef.
     } catch {
+      // Popup blocked or user closed it. Fall back to a top-level redirect
+      // — the queued action is lost in this path, but the user is signed in
+      // when they return and can retry.
+      try { popup?.close(); } catch { /* noop */ }
+      try {
+        await signIn.sso({
+          strategy: "oauth_google",
+          redirectUrl: `${basePath || ""}/sso-callback`,
+          redirectCallbackUrl: window.location.href,
+        });
+      } catch {
+        toast({
+          title: "Google sign-in failed",
+          description: "Try Continue with Email instead.",
+          variant: "destructive",
+        });
+      }
+    } finally {
       setOauthBusy(false);
     }
   }

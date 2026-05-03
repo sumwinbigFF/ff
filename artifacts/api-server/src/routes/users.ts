@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { db, usersTable, userBadgesTable, challengesTable } from "@workspace/db";
 import { eq, inArray, desc, and, sql } from "drizzle-orm";
 import { GetMeResponse, GetUserLeaderboardResponse } from "@workspace/api-zod";
-import { isElite, getWeeklyArenasFounded } from "../lib/elite";
+import { isElite, isVibePlus, getWeeklyArenasFounded } from "../lib/elite";
 
 const router: IRouter = Router();
 
@@ -39,6 +39,7 @@ router.get("/users/me", async (req, res): Promise<void> => {
   // never has to know the policy: it just renders the badge or the
   // upgrade prompt off these flags.
   const eliteFlag = isElite(user);
+  const vibePlusFlag = isVibePlus(user);
   const weeklyArenasFounded = await getWeeklyArenasFounded(user.id);
 
   res.json(
@@ -58,6 +59,7 @@ router.get("/users/me", async (req, res): Promise<void> => {
       nextTier: tier.nextTier,
       nextTierRemaining: tier.remaining,
       isElite: eliteFlag,
+      isVibePlus: vibePlusFlag,
       weeklyArenasFounded,
       fineFeudTickets: user.fineFeudTickets,
       badges: badges.map((b) => ({

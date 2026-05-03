@@ -73,7 +73,12 @@ export const GetMeResponse = zod.object({
   isElite: zod
     .boolean()
     .describe(
-      "PDF#4 §4 — FineFeud Elite tier. True when proArchitect or proUntil > now. Unlocks 5x voting power, unlimited weekly battles, Top-100 leaderboard visibility, and Pro prep details on every Arena.\n",
+      "PDF#4 §4 — FineFeud Elite tier. True when proArchitect, eliteUntil > now, or masterArchitect. Unlocks 5x voting power, unlimited weekly battles, Top-100 leaderboard visibility, and Pro prep details on every Arena.\n",
+    ),
+  isVibePlus: zod
+    .boolean()
+    .describe(
+      "PDF#6 — Vibe+ surface (Bagel pack OR full Elite). True when isElite OR proUntil > now. Gates the planner's Pro Vibe coaching tiles.\n",
     ),
   weeklyArenasFounded: zod
     .number()
