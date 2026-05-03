@@ -1,25 +1,21 @@
 import { Link } from "wouter";
-import { useGetDailyWinners, useGetMe } from "@workspace/api-client-react";
+import { useGetDailyWinners } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Award, Crown, Heart, ChefHat } from "lucide-react";
 import { LockedTease } from "@/components/locked-tease";
 
-// PDF#6 — Embedded conversion surface. Match the leaderboard pattern: top
-// 3 winners are public, the rest are blurred behind an Unlock Elite tease
-// for non-Elite users. Daily winners are inherently public info, so the
-// gate is purely a conversion lever — Elite users see the full list.
-const FREE_LIMIT = 3;
-
+// PDF#6 — Embedded conversion surface. Server returns visible winners
+// (top-3 for non-Elite, full list for Elite) AND the totalCount, so we
+// can render an honest "X more — Unlock Elite" tease for free users.
 export default function Winners() {
   const { data, isLoading } = useGetDailyWinners();
-  const { data: me } = useGetMe();
-  const isElite = !!me?.isElite;
 
-  const all = data ?? [];
-  const visible = isElite ? all : all.slice(0, FREE_LIMIT);
-  const teasedCount = isElite ? 0 : Math.max(0, all.length - FREE_LIMIT);
+  const visible = data?.winners ?? [];
+  const totalCount = data?.totalCount ?? visible.length;
+  const teasedCount = Math.max(0, totalCount - visible.length);
+  const all = visible;
 
   return (
     <div className="container mx-auto px-4 py-12 max-w-6xl">

@@ -9,3 +9,4 @@ export * from "./offers";
 export * from "./expertBlurbs";
 export * from "./vibePlans";
 export * from "./pantryClicks";
+export * from "./processedStripeEvents";

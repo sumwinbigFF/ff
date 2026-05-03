@@ -176,9 +176,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/DailyWinner"
+                $ref: "#/components/schemas/DailyWinnersResponse"
 
   /challenges/{id}:
     get:
@@ -1643,6 +1641,27 @@ components:
             $ref: "#/components/schemas/Blurb"
       required:
         - items
+
+    DailyWinnersResponse:
+      type: object
+      properties:
+        winners:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyWinner"
+        totalCount:
+          type: integer
+          description: Total winners crowned today (before any free-tier trim).
+        freeLimit:
+          type: integer
+          description: Max winners returned to non-Elite users.
+        isElite:
+          type: boolean
+      required:
+        - winners
+        - totalCount
+        - freeLimit
+        - isElite
 
     DailyWinner:
       type: object

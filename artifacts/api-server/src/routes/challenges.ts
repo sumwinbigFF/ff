@@ -77,15 +77,26 @@ router.get("/challenges/daily-winners", async (req, res): Promise<void> => {
   winners.sort((a, b) => b.voteCount - a.voteCount);
 
   // PDF#6 — server-enforced Elite gate (mirror /users/leaderboard).
-  // Free users only ever receive the top 3; Elite see them all.
+  // Free users only ever receive the top 3; Elite see them all. We always
+  // ship totalCount so the client can render an honest "X more — Unlock
+  // Elite" tease without the server leaking the gated rows.
+  const FREE_LIMIT = 3;
   const [me] = await db
     .select({ proArchitect: usersTable.proArchitect, proUntil: usersTable.proUntil })
     .from(usersTable)
     .where(eq(usersTable.id, req.userId))
     .limit(1);
-  const trimmed = isElite(me ?? null) ? winners : winners.slice(0, 3);
+  const elite = isElite(me ?? null);
+  const visible = elite ? winners : winners.slice(0, FREE_LIMIT);
 
-  res.json(GetDailyWinnersResponse.parse(trimmed));
+  res.json(
+    GetDailyWinnersResponse.parse({
+      winners: visible,
+      totalCount: winners.length,
+      freeLimit: FREE_LIMIT,
+      isElite: elite,
+    }),
+  );
 });
 
 router.get("/challenges/:id/leaderboard", async (req, res): Promise<void> => {

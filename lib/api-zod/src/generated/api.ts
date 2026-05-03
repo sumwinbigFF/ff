@@ -375,18 +375,26 @@ export const ListActiveChallengesResponse = zod.array(
 /**
  * @summary Daily challenge winners
  */
-export const GetDailyWinnersResponseItem = zod.object({
-  challengeId: zod.number(),
-  challengeTitle: zod.string(),
-  submissionId: zod.number(),
-  userId: zod.string(),
-  displayName: zod.string(),
-  mediaUrl: zod.string(),
-  caption: zod.string(),
-  voteCount: zod.number(),
-  date: zod.string(),
+export const GetDailyWinnersResponse = zod.object({
+  winners: zod.array(
+    zod.object({
+      challengeId: zod.number(),
+      challengeTitle: zod.string(),
+      submissionId: zod.number(),
+      userId: zod.string(),
+      displayName: zod.string(),
+      mediaUrl: zod.string(),
+      caption: zod.string(),
+      voteCount: zod.number(),
+      date: zod.string(),
+    }),
+  ),
+  totalCount: zod
+    .number()
+    .describe("Total winners crowned today (before any free-tier trim)."),
+  freeLimit: zod.number().describe("Max winners returned to non-Elite users."),
+  isElite: zod.boolean(),
 });
-export const GetDailyWinnersResponse = zod.array(GetDailyWinnersResponseItem);
 
 /**
  * @summary Get a challenge by ID with top submissions

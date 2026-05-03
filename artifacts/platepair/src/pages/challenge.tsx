@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { PhaseTimeline, type Phase } from "@/components/phase-timeline";
 import { NextActionsCard } from "@/components/next-actions-card";
 import { ArenaHeader } from "@/components/arena-header";
+import { ArenaConvertWidget } from "@/components/arena-convert-widget";
 import { useClaimGate } from "@/components/claim-gate";
 import { TeamView } from "@/components/team-view";
 import { SurveyCard } from "@/components/survey-card";
@@ -447,7 +448,8 @@ export default function ChallengeDetail() {
   return (
     <div className={cn("min-h-[calc(100dvh-4rem)] bg-background", showPantryBar && "pb-24")}>
       {/* PDF#6 — Unified Integration Hub header strip. Renders on every Arena. */}
-      <ArenaHeader />
+      <ArenaHeader phase={livePhase} />
+      <ArenaConvertWidget />
 
       {/* OUTCOME WINNER BANNER */}
       {winner && (

@@ -661,6 +661,15 @@ export interface DailyWinner {
   date: string;
 }
 
+export interface DailyWinnersResponse {
+  winners: DailyWinner[];
+  /** Total winners crowned today (before any free-tier trim). */
+  totalCount: number;
+  /** Max winners returned to non-Elite users. */
+  freeLimit: number;
+  isElite: boolean;
+}
+
 export type VibeReportBucket =
   | (typeof VibeReportBucket)[keyof typeof VibeReportBucket]
   | null;

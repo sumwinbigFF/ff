@@ -1,12 +1,24 @@
 import { Link } from "wouter";
-import { Sparkles, Crown, Flame, ArrowRight } from "lucide-react";
+import { Sparkles, Crown, Flame, ArrowRight, LogIn, Clock } from "lucide-react";
+import { useUser } from "@clerk/react";
 import { useGetMe } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useClaimGate } from "@/components/claim-gate";
 
-// PDF#6 — Arena header: identity + next milestone + Elite CTA.
+// PDF#6 — Arena header: identity + phase + next milestone + Elite CTA.
+// For guests (no Clerk session) we replace points/progress with a
+// "Sign in to save your progress" CTA that opens the claim sheet.
 const NEXT_MILESTONE = 100;
+
+const PHASE_LABEL: Record<string, string> = {
+  pending: "Soon",
+  prep: "Prep",
+  voting: "Voting",
+  outcome: "Outcome",
+  closed: "Closed",
+};
 
 function nextMilestone(points: number): number {
   if (points < 100) return 100;
@@ -17,17 +29,51 @@ function nextMilestone(points: number): number {
   return Math.ceil((points + 1) / 500) * 500;
 }
 
-export function ArenaHeader() {
+export function ArenaHeader({ phase }: { phase?: string } = {}) {
   const { t } = useI18n();
   const { data: me } = useGetMe();
+  const { isLoaded, isSignedIn } = useUser();
+  const requireClaim = useClaimGate();
 
-  if (!me) {
+  if (!me || !isLoaded) {
     return (
       <div
         data-testid="arena-header"
         className="border-b border-border bg-secondary/30"
       >
         <div className="container mx-auto px-4 h-12 flex items-center" />
+      </div>
+    );
+  }
+
+  // PDF#6 — Guests don't get points/progress chrome. They get one CTA.
+  if (!isSignedIn) {
+    return (
+      <div
+        data-testid="arena-header"
+        className="border-b border-border bg-gradient-to-r from-primary/5 via-secondary/20 to-amber-500/5"
+      >
+        <div className="container mx-auto px-4 py-2.5 flex flex-wrap items-center gap-3">
+          {phase && (
+            <span
+              data-testid="header-phase-pill"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/30 font-eyebrow text-[10px]"
+            >
+              <Clock className="w-3 h-3" /> {PHASE_LABEL[phase] ?? phase}
+            </span>
+          )}
+          <p className="font-display font-semibold text-sm flex-1 min-w-0 truncate">
+            Sign in to save your progress.
+          </p>
+          <Button
+            size="sm"
+            className="rounded-full h-7 text-[11px] gap-1.5"
+            onClick={() => requireClaim(() => {})}
+            data-testid="header-guest-signin"
+          >
+            <LogIn className="w-3 h-3" /> Sign in
+          </Button>
+        </div>
       </div>
     );
   }
@@ -52,6 +98,14 @@ export function ArenaHeader() {
       className="border-b border-border bg-gradient-to-r from-primary/5 via-secondary/20 to-amber-500/5"
     >
       <div className="container mx-auto px-4 py-2.5 flex flex-wrap items-center gap-x-5 gap-y-2">
+        {phase && (
+          <span
+            data-testid="header-phase-pill"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/30 font-eyebrow text-[10px]"
+          >
+            <Clock className="w-3 h-3" /> {PHASE_LABEL[phase] ?? phase}
+          </span>
+        )}
         {/* Identity + points */}
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-full bg-primary/15 border border-primary/30 flex items-center justify-center font-display font-bold text-primary text-sm shrink-0">

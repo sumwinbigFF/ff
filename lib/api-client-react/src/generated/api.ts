@@ -29,7 +29,7 @@ import type {
   CreateSourceLinkBody,
   CreateSubmissionBody,
   CreateVibePlanBody,
-  DailyWinner,
+  DailyWinnersResponse,
   GetChallengeParams,
   GetFeedParams,
   GetFeedResponse,
@@ -704,8 +704,8 @@ export const getGetDailyWinnersUrl = () => {
 
 export const getDailyWinners = async (
   options?: RequestInit,
-): Promise<DailyWinner[]> => {
-  return customFetch<DailyWinner[]>(getGetDailyWinnersUrl(), {
+): Promise<DailyWinnersResponse> => {
+  return customFetch<DailyWinnersResponse>(getGetDailyWinnersUrl(), {
     ...options,
     method: "GET",
   });

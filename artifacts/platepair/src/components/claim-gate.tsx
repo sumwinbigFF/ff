@@ -41,37 +41,44 @@ export function ClaimGateProvider({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn } = useUser();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [claimed, setClaimed] = useState(false);
   const pendingRef = useRef<(() => void) | null>(null);
-  const wasSignedInRef = useRef<boolean | null>(null);
 
-  // First sign-in transition → claim the existing ff_uid row, then drain
-  // any pending action and refresh /users/me so points/badges show up.
+  // PDF#6 — Whenever Clerk reports a signed-in session and we have not yet
+  // claimed in this browser session, POST /api/users/claim. This handles
+  // BOTH the first-sign-in transition (from the dialog) AND the user who
+  // arrives at the app already signed in from a previous visit. The claim
+  // route is idempotent on the server, and sessionMiddleware self-heals
+  // ff_uid → clerk_user_id mappings even before this ever fires.
   useEffect(() => {
-    if (!isLoaded) return;
-    const prev = wasSignedInRef.current;
-    wasSignedInRef.current = isSignedIn;
-    if (prev === false && isSignedIn) {
-      claimAccount().then(() => {
-        qc.invalidateQueries();
-        const action = pendingRef.current;
-        pendingRef.current = null;
-        setOpen(false);
-        if (action) action();
-      });
-    }
-  }, [isLoaded, isSignedIn, qc]);
+    if (!isLoaded || !isSignedIn || claimed) return;
+    setClaimed(true);
+    claimAccount().then(() => {
+      qc.invalidateQueries();
+      const action = pendingRef.current;
+      pendingRef.current = null;
+      setOpen(false);
+      if (action) action();
+    });
+  }, [isLoaded, isSignedIn, claimed, qc]);
 
   const require = useCallback<RequireClaim>(
     (action) => {
       if (!isLoaded) return;
       if (isSignedIn) {
+        // Wait for claim to land before running privileged actions, so
+        // server-side reads see the canonical (linked) ff_uid row.
+        if (!claimed) {
+          pendingRef.current = action;
+          return;
+        }
         action();
         return;
       }
       pendingRef.current = action;
       setOpen(true);
     },
-    [isLoaded, isSignedIn],
+    [isLoaded, isSignedIn, claimed],
   );
 
   return (
