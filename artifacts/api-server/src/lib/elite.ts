@@ -29,8 +29,12 @@ export function isVibePlus(u: EliteUser | null | undefined, now: Date = new Date
   return false;
 }
 
+// Free vs Paid spec — spec calls out "5× vote weight" as the most
+// pay-to-win element. Reduced to 2× on 2026-05-03 so Elite still feels
+// rewarded ("your votes count double") without overwhelming the
+// majority-rules feel of the community jury.
 export const VOTE_WEIGHT_FREE = 1;
-export const VOTE_WEIGHT_ELITE = 5;
+export const VOTE_WEIGHT_ELITE = 2;
 
 export function voteWeightFor(u: EliteUser | null | undefined, now?: Date): number {
   return isElite(u, now) ? VOTE_WEIGHT_ELITE : VOTE_WEIGHT_FREE;

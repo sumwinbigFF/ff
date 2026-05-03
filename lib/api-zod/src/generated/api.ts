@@ -94,6 +94,183 @@ export const GetMeResponse = zod.object({
 });
 
 /**
+ * @summary Public profile snapshot for any user
+ */
+export const GetUserProfileParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const GetUserProfileResponse = zod
+  .object({
+    id: zod.string(),
+    displayName: zod.string(),
+    points: zod.number(),
+    winCount: zod.number(),
+    submissionCount: zod.number(),
+    streakDays: zod.number(),
+    referralCount: zod.number(),
+    badges: zod.array(
+      zod.object({
+        id: zod.string(),
+        name: zod.string(),
+        description: zod.string(),
+        earnedAt: zod.coerce.date(),
+      }),
+    ),
+    recentPlates: zod.array(
+      zod.object({
+        submissionId: zod.number(),
+        challengeId: zod.number(),
+        challengeTitle: zod.string(),
+        mediaUrl: zod.string().nullable(),
+        caption: zod.string(),
+        voteCount: zod.number(),
+        createdAt: zod.coerce.date(),
+      }),
+    ),
+    createdAt: zod.coerce.date(),
+  })
+  .describe(
+    "Public-safe profile snapshot. Excludes anything tier\/credit-bearing.",
+  );
+
+/**
+ * @summary Lightweight activity counters for the signed-in user
+ */
+export const GetMyActivityResponse = zod
+  .object({
+    battlesThisWeek: zod
+      .number()
+      .describe("Arenas the caller has joined or founded in the last 7 days."),
+    platesPosted: zod.number().describe("Lifetime plate submissions."),
+    votesCast: zod.number().describe("Lifetime votes cast on other plates."),
+    winCount: zod.number(),
+    currentStreak: zod.number(),
+  })
+  .describe("Activity counters used by the dashboard headline row.");
+
+/**
+ * @summary List upcoming outings
+ */
+export const ListOutingsResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.number(),
+      title: zod.string(),
+      description: zod.string(),
+      kind: zod.enum(["virtual", "in_person"]),
+      location: zod.string().nullable(),
+      startsAt: zod.coerce.date(),
+      endsAt: zod.coerce.date().nullable(),
+      hostUserId: zod.string(),
+      hostDisplayName: zod.string(),
+      linkedChallengeId: zod.number().nullable(),
+      coverImage: zod.string().nullable(),
+      visibility: zod.enum(["public", "private"]),
+      capacity: zod.number().nullable(),
+      status: zod.enum(["scheduled", "live", "completed", "canceled"]),
+      attendeeCount: zod.number(),
+      isAttending: zod.boolean(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Create a new outing (Pro/Elite only)
+ */
+export const createOutingBodyTitleMin = 3;
+export const createOutingBodyTitleMax = 120;
+
+export const createOutingBodyDescriptionMax = 2000;
+
+export const createOutingBodyLocationMax = 240;
+
+export const createOutingBodyVisibilityDefault = `public`;
+
+export const CreateOutingBody = zod.object({
+  title: zod
+    .string()
+    .min(createOutingBodyTitleMin)
+    .max(createOutingBodyTitleMax),
+  description: zod.string().max(createOutingBodyDescriptionMax).optional(),
+  kind: zod.enum(["virtual", "in_person"]),
+  location: zod.string().max(createOutingBodyLocationMax).nullish(),
+  startsAt: zod.coerce.date(),
+  endsAt: zod.coerce.date().nullish(),
+  linkedChallengeId: zod.number().nullish(),
+  capacity: zod.number().nullish(),
+  visibility: zod
+    .enum(["public", "private"])
+    .default(createOutingBodyVisibilityDefault),
+});
+
+/**
+ * @summary Get an outing by ID
+ */
+export const GetOutingParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetOutingResponse = zod
+  .object({
+    id: zod.number(),
+    title: zod.string(),
+    description: zod.string(),
+    kind: zod.enum(["virtual", "in_person"]),
+    location: zod.string().nullable(),
+    startsAt: zod.coerce.date(),
+    endsAt: zod.coerce.date().nullable(),
+    hostUserId: zod.string(),
+    hostDisplayName: zod.string(),
+    linkedChallengeId: zod.number().nullable(),
+    coverImage: zod.string().nullable(),
+    visibility: zod.enum(["public", "private"]),
+    capacity: zod.number().nullable(),
+    status: zod.enum(["scheduled", "live", "completed", "canceled"]),
+    attendeeCount: zod.number(),
+    isAttending: zod.boolean(),
+    createdAt: zod.coerce.date(),
+  })
+  .and(
+    zod.object({
+      attendees: zod.array(
+        zod.object({
+          userId: zod.string(),
+          displayName: zod.string(),
+          joinedAt: zod.coerce.date(),
+        }),
+      ),
+    }),
+  );
+
+/**
+ * @summary RSVP to an outing
+ */
+export const JoinOutingParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const JoinOutingResponse = zod.object({
+  outingId: zod.number(),
+  isAttending: zod.boolean(),
+  attendeeCount: zod.number(),
+});
+
+/**
+ * @summary Cancel an outing RSVP
+ */
+export const LeaveOutingParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const LeaveOutingResponse = zod.object({
+  outingId: zod.number(),
+  isAttending: zod.boolean(),
+  attendeeCount: zod.number(),
+});
+
+/**
  * @summary Top users by points
  */
 export const GetUserLeaderboardResponseItem = zod.object({

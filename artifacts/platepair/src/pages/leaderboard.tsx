@@ -1,3 +1,4 @@
+import { Link } from "wouter";
 import { useGetUserLeaderboard, useGetMe } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -55,8 +56,9 @@ export default function Leaderboard() {
             const badge = rankBadge(u.rank);
             const isPodium = u.rank <= 3;
             return (
-              <Card key={u.userId} className={cn(
-                "border transition-all hover:recipe-shadow",
+              <Link key={u.userId} href={`/u/${u.userId}`} className="block group">
+              <Card className={cn(
+                "border transition-all hover:recipe-shadow group-hover:border-primary/40",
                 isPodium && "border-primary/30 recipe-shadow",
               )} data-testid={`leaderboard-row-${u.rank}`}>
                 <CardContent className="p-4 flex items-center gap-4">
@@ -93,6 +95,7 @@ export default function Leaderboard() {
                   </div>
                 </CardContent>
               </Card>
+              </Link>
             );
           })}
 

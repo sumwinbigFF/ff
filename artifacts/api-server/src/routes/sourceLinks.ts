@@ -96,6 +96,10 @@ router.post("/source-links", requireClaimed, async (req, res): Promise<void> => 
   // (proArchitect OR proUntil>now) is uncapped. Look up the founder's
   // current state ONCE and reuse the same `me` row for both the cap check
   // and the moderation kind/weight downstream.
+  // Free vs Paid spec §4 — private (invite-only) arenas are a Pro/Elite
+  // perk. Caught here before any DB writes so the toggle on the home form
+  // returns a clean upsell instead of silently downgrading to public.
+  let founderIsElite = false;
   if (req.userId) {
     const [me] = await db
       .select({
@@ -106,12 +110,21 @@ router.post("/source-links", requireClaimed, async (req, res): Promise<void> => 
       .from(usersTable)
       .where(eq(usersTable.id, req.userId))
       .limit(1);
-    if (me && !isElite(me)) {
+    founderIsElite = !!me && isElite(me);
+    if (me && !founderIsElite) {
       const weekly = await getWeeklyArenasFounded(req.userId);
       if (weekly >= FREE_TIER_WEEKLY_ARENA_CAP) {
         res.status(402).json({
           error:
             "You've already founded an Arena this week. Upgrade to FineFeud Elite for unlimited weekly battles.",
+          upgradePrompt: "elite",
+        });
+        return;
+      }
+      if (parsed.data.visibility === "private") {
+        res.status(402).json({
+          error:
+            "Private (invite-only) arenas are a Pro perk. Upgrade to host a private feud.",
           upgradePrompt: "elite",
         });
         return;

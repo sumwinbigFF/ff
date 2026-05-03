@@ -17,6 +17,9 @@ import ArchitectDashboard from "@/pages/architect";
 import FeedPage from "@/pages/feed";
 import PlannerPage from "@/pages/planner";
 import BattlesPage from "@/pages/battles";
+import Profile from "@/pages/profile";
+import Outings from "@/pages/outings";
+import OutingDetail from "@/pages/outing-detail";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -98,6 +101,9 @@ function Router() {
           <Route path="/invite/:token" component={InviteAccept} />
           <Route path="/leaderboard" component={Leaderboard} />
           <Route path="/winners" component={Winners} />
+          <Route path="/u/:userId" component={Profile} />
+          <Route path="/outings" component={Outings} />
+          <Route path="/outings/:id" component={OutingDetail} />
           <Route path="/sign-in/*?" component={SignInPage} />
           <Route path="/sign-up/*?" component={SignUpPage} />
           <Route path="/sso-callback" component={SSOCallbackPage} />

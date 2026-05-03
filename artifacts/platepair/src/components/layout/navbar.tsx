@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import {
   Salad, Sparkles, Crown, LayoutDashboard, Flame, Globe, Swords, Home as HomeIcon,
-  LogIn, LogOut,
+  LogIn, LogOut, Calendar,
 } from "lucide-react";
 import { useClerk, useUser } from "@clerk/react";
 import { Button } from "@/components/ui/button";
@@ -73,8 +73,11 @@ export function Navbar() {
           <Link href="/feed" className={navLinkClass("/feed")} data-testid="nav-feed">
             <Flame className="w-4 h-4" /> Voting Feed
           </Link>
+          <Link href="/outings" className={navLinkClass("/outings")} data-testid="nav-outings">
+            <Calendar className="w-4 h-4" /> Outings
+          </Link>
           <Link href="/architect" className={navLinkClass("/architect")} data-testid="nav-pro-status">
-            <LayoutDashboard className="w-4 h-4" /> Pro Status
+            <LayoutDashboard className="w-4 h-4" /> Dashboard
           </Link>
         </nav>
 

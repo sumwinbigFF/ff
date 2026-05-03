@@ -30,6 +30,10 @@ tags:
     description: Food content scrolling — discover surface for new Architects
   - name: blurbs
     description: PDF#4 §2 — 7-word "Expert Blurbs" + Community Wisdom voting
+  - name: outings
+    description: Cooking events — virtual or in-person
+  - name: me
+    description: Personalized snapshots for the signed-in user
 paths:
   /healthz:
     get:
@@ -57,6 +61,133 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/User"
+
+  /users/{id}:
+    get:
+      operationId: getUserProfile
+      tags: [users]
+      summary: Public profile snapshot for any user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Public user profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "404":
+          description: User not found
+
+  /me/activity:
+    get:
+      operationId: getMyActivity
+      tags: [me]
+      summary: Lightweight activity counters for the signed-in user
+      responses:
+        "200":
+          description: Activity snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyActivity"
+
+  /outings:
+    get:
+      operationId: listOutings
+      tags: [outings]
+      summary: List upcoming outings
+      responses:
+        "200":
+          description: Outings list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListOutingsResponse"
+    post:
+      operationId: createOuting
+      tags: [outings]
+      summary: Create a new outing (Pro/Elite only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOutingBody"
+      responses:
+        "201":
+          description: Created outing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Outing"
+        "402":
+          description: Hosting requires Pro tier
+
+  /outings/{id}:
+    get:
+      operationId: getOuting
+      tags: [outings]
+      summary: Get an outing by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Outing detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutingDetail"
+        "404":
+          description: Outing not found
+
+  /outings/{id}/join:
+    post:
+      operationId: joinOuting
+      tags: [outings]
+      summary: RSVP to an outing
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Joined
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutingMembership"
+        "401":
+          description: Sign-in required
+
+  /outings/{id}/leave:
+    post:
+      operationId: leaveOuting
+      tags: [outings]
+      summary: Cancel an outing RSVP
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Left
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutingMembership"
 
   /users/leaderboard:
     get:
@@ -1547,6 +1678,233 @@ components:
       required:
         - items
         - totals
+
+    UserProfile:
+      type: object
+      description: Public-safe profile snapshot. Excludes anything tier/credit-bearing.
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        points:
+          type: integer
+        winCount:
+          type: integer
+        submissionCount:
+          type: integer
+        streakDays:
+          type: integer
+        referralCount:
+          type: integer
+        badges:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              description:
+                type: string
+              earnedAt:
+                type: string
+                format: date-time
+            required: [id, name, description, earnedAt]
+        recentPlates:
+          type: array
+          items:
+            type: object
+            properties:
+              submissionId:
+                type: integer
+              challengeId:
+                type: integer
+              challengeTitle:
+                type: string
+              mediaUrl:
+                type: ["string", "null"]
+              caption:
+                type: string
+              voteCount:
+                type: integer
+              createdAt:
+                type: string
+                format: date-time
+            required: [submissionId, challengeId, challengeTitle, mediaUrl, caption, voteCount, createdAt]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - displayName
+        - points
+        - winCount
+        - submissionCount
+        - streakDays
+        - referralCount
+        - badges
+        - recentPlates
+        - createdAt
+
+    MyActivity:
+      type: object
+      description: Activity counters used by the dashboard headline row.
+      properties:
+        battlesThisWeek:
+          type: integer
+          description: Arenas the caller has joined or founded in the last 7 days.
+        platesPosted:
+          type: integer
+          description: Lifetime plate submissions.
+        votesCast:
+          type: integer
+          description: Lifetime votes cast on other plates.
+        winCount:
+          type: integer
+        currentStreak:
+          type: integer
+      required:
+        - battlesThisWeek
+        - platesPosted
+        - votesCast
+        - winCount
+        - currentStreak
+
+    Outing:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        kind:
+          type: string
+          enum: [virtual, in_person]
+        location:
+          type: ["string", "null"]
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: ["string", "null"]
+          format: date-time
+        hostUserId:
+          type: string
+        hostDisplayName:
+          type: string
+        linkedChallengeId:
+          type: ["integer", "null"]
+        coverImage:
+          type: ["string", "null"]
+        visibility:
+          type: string
+          enum: [public, private]
+        capacity:
+          type: ["integer", "null"]
+        status:
+          type: string
+          enum: [scheduled, live, completed, canceled]
+        attendeeCount:
+          type: integer
+        isAttending:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - description
+        - kind
+        - location
+        - startsAt
+        - endsAt
+        - hostUserId
+        - hostDisplayName
+        - linkedChallengeId
+        - coverImage
+        - visibility
+        - capacity
+        - status
+        - attendeeCount
+        - isAttending
+        - createdAt
+
+    OutingDetail:
+      allOf:
+        - $ref: "#/components/schemas/Outing"
+        - type: object
+          properties:
+            attendees:
+              type: array
+              items:
+                type: object
+                properties:
+                  userId:
+                    type: string
+                  displayName:
+                    type: string
+                  joinedAt:
+                    type: string
+                    format: date-time
+                required: [userId, displayName, joinedAt]
+          required: [attendees]
+
+    ListOutingsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Outing"
+      required: [items]
+
+    CreateOutingBody:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 2000
+        kind:
+          type: string
+          enum: [virtual, in_person]
+        location:
+          type: ["string", "null"]
+          maxLength: 240
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: ["string", "null"]
+          format: date-time
+        linkedChallengeId:
+          type: ["integer", "null"]
+        capacity:
+          type: ["integer", "null"]
+        visibility:
+          type: string
+          enum: [public, private]
+          default: public
+      required: [title, kind, startsAt]
+
+    OutingMembership:
+      type: object
+      properties:
+        outingId:
+          type: integer
+        isAttending:
+          type: boolean
+        attendeeCount:
+          type: integer
+      required: [outingId, isAttending, attendeeCount]
 
     ArchitectSummary:
       type: object

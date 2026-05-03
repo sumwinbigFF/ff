@@ -662,6 +662,163 @@ export interface GetMyReferralsResponse {
   totals: GetMyReferralsResponseTotals;
 }
 
+export type UserProfileBadgesItem = {
+  id: string;
+  name: string;
+  description: string;
+  earnedAt: string;
+};
+
+export type UserProfileRecentPlatesItem = {
+  submissionId: number;
+  challengeId: number;
+  challengeTitle: string;
+  /** @nullable */
+  mediaUrl: string | null;
+  caption: string;
+  voteCount: number;
+  createdAt: string;
+};
+
+/**
+ * Public-safe profile snapshot. Excludes anything tier/credit-bearing.
+ */
+export interface UserProfile {
+  id: string;
+  displayName: string;
+  points: number;
+  winCount: number;
+  submissionCount: number;
+  streakDays: number;
+  referralCount: number;
+  badges: UserProfileBadgesItem[];
+  recentPlates: UserProfileRecentPlatesItem[];
+  createdAt: string;
+}
+
+/**
+ * Activity counters used by the dashboard headline row.
+ */
+export interface MyActivity {
+  /** Arenas the caller has joined or founded in the last 7 days. */
+  battlesThisWeek: number;
+  /** Lifetime plate submissions. */
+  platesPosted: number;
+  /** Lifetime votes cast on other plates. */
+  votesCast: number;
+  winCount: number;
+  currentStreak: number;
+}
+
+export type OutingKind = (typeof OutingKind)[keyof typeof OutingKind];
+
+export const OutingKind = {
+  virtual: "virtual",
+  in_person: "in_person",
+} as const;
+
+export type OutingVisibility =
+  (typeof OutingVisibility)[keyof typeof OutingVisibility];
+
+export const OutingVisibility = {
+  public: "public",
+  private: "private",
+} as const;
+
+export type OutingStatus = (typeof OutingStatus)[keyof typeof OutingStatus];
+
+export const OutingStatus = {
+  scheduled: "scheduled",
+  live: "live",
+  completed: "completed",
+  canceled: "canceled",
+} as const;
+
+export interface Outing {
+  id: number;
+  title: string;
+  description: string;
+  kind: OutingKind;
+  /** @nullable */
+  location: string | null;
+  startsAt: string;
+  /** @nullable */
+  endsAt: string | null;
+  hostUserId: string;
+  hostDisplayName: string;
+  /** @nullable */
+  linkedChallengeId: number | null;
+  /** @nullable */
+  coverImage: string | null;
+  visibility: OutingVisibility;
+  /** @nullable */
+  capacity: number | null;
+  status: OutingStatus;
+  attendeeCount: number;
+  isAttending: boolean;
+  createdAt: string;
+}
+
+export type OutingDetailAttendeesItem = {
+  userId: string;
+  displayName: string;
+  joinedAt: string;
+};
+
+export type OutingDetail = Outing & {
+  attendees: OutingDetailAttendeesItem[];
+};
+
+export interface ListOutingsResponse {
+  items: Outing[];
+}
+
+export type CreateOutingBodyKind =
+  (typeof CreateOutingBodyKind)[keyof typeof CreateOutingBodyKind];
+
+export const CreateOutingBodyKind = {
+  virtual: "virtual",
+  in_person: "in_person",
+} as const;
+
+export type CreateOutingBodyVisibility =
+  (typeof CreateOutingBodyVisibility)[keyof typeof CreateOutingBodyVisibility];
+
+export const CreateOutingBodyVisibility = {
+  public: "public",
+  private: "private",
+} as const;
+
+export interface CreateOutingBody {
+  /**
+   * @minLength 3
+   * @maxLength 120
+   */
+  title: string;
+  /** @maxLength 2000 */
+  description?: string;
+  kind: CreateOutingBodyKind;
+  /**
+   * @maxLength 240
+   * @nullable
+   */
+  location?: string | null;
+  startsAt: string;
+  /** @nullable */
+  endsAt?: string | null;
+  /** @nullable */
+  linkedChallengeId?: number | null;
+  /** @nullable */
+  capacity?: number | null;
+  visibility?: CreateOutingBodyVisibility;
+}
+
+export interface OutingMembership {
+  outingId: number;
+  isAttending: boolean;
+  attendeeCount: number;
+}
+
 export interface ArchitectSummary {
   userId: string;
   displayName: string;

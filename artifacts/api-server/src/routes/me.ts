@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { db, challengesTable, sourceLinksTable, usersTable } from "@workspace/db";
-import { eq, or, desc, sql } from "drizzle-orm";
+import { db, challengesTable, sourceLinksTable, usersTable, submissionsTable, votesTable } from "@workspace/db";
+import { eq, or, desc, sql, and, gte } from "drizzle-orm";
 import { lifecycleDates, computePhase } from "../lib/lifecycle";
 import { requireClaimed } from "../middlewares/requireClaimed";
 import {
@@ -180,6 +180,65 @@ router.get("/me/battles/count", requireClaimed, async (req, res): Promise<void> 
       ),
     );
   res.json({ count: Number(count) || 0 });
+});
+
+/**
+ * Dashboard UX spec §1 — activity headline row. Counts the caller's
+ * engagement signals so the dashboard can lead with momentum ("3 battles
+ * this week, 12 plates, 47 votes") instead of a referral funnel.
+ * Returns zeros for guests so the row still renders skeletonless.
+ */
+router.get("/me/activity", async (req, res): Promise<void> => {
+  if (!req.userId) {
+    res.json({
+      battlesThisWeek: 0,
+      platesPosted: 0,
+      votesCast: 0,
+      winCount: 0,
+      currentStreak: 0,
+    });
+    return;
+  }
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const [
+    [{ battlesThisWeek }],
+    [{ platesPosted }],
+    [{ votesCast }],
+    [me],
+  ] = await Promise.all([
+    db
+      .select({ battlesThisWeek: sql<number>`count(distinct ${challengesTable.id})::int` })
+      .from(challengesTable)
+      .where(and(
+        gte(challengesTable.createdAt, sevenDaysAgo),
+        or(
+          eq(challengesTable.founderId, req.userId),
+          eq(challengesTable.partnerId, req.userId),
+          eq(challengesTable.judgeId, req.userId),
+          eq(challengesTable.judgeBId, req.userId),
+        ),
+      )),
+    db
+      .select({ platesPosted: sql<number>`count(*)::int` })
+      .from(submissionsTable)
+      .where(eq(submissionsTable.userId, req.userId)),
+    db
+      .select({ votesCast: sql<number>`count(*)::int` })
+      .from(votesTable)
+      .where(eq(votesTable.userId, req.userId)),
+    db
+      .select({ winCount: usersTable.winCount, streakDays: usersTable.streakDays })
+      .from(usersTable)
+      .where(eq(usersTable.id, req.userId))
+      .limit(1),
+  ]);
+  res.json({
+    battlesThisWeek: Number(battlesThisWeek) || 0,
+    platesPosted: Number(platesPosted) || 0,
+    votesCast: Number(votesCast) || 0,
+    winCount: me?.winCount ?? 0,
+    currentStreak: me?.streakDays ?? 0,
+  });
 });
 
 export default router;

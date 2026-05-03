@@ -65,7 +65,7 @@ router.get("/feed", async (req, res): Promise<void> => {
       triRoleCompleteAt: challengesTable.triRoleCompleteAt,
       founderId: challengesTable.founderId,
       founderName: usersTable.displayName,
-      // PDF#4 §4 — Elite voters carry weight=5; sum weights so Elite
+      // PDF#4 §4 — Elite voters carry weight=2 (rebalanced from 5 — see lib/elite); sum weights so Elite
       // votes actually drive ranking instead of being counted as 1.
       voteCount: sql<number>`(
         SELECT COALESCE(SUM(${votesTable.weight}), 0)::int FROM ${votesTable}

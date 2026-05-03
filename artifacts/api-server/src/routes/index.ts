@@ -16,6 +16,7 @@ import eventsRouter from "./events";
 import stripeRouter from "./stripe";
 import claimRouter from "./claim";
 import meRouter from "./me";
+import outingsRouter from "./outings";
 
 const router: IRouter = Router();
 
@@ -36,5 +37,6 @@ router.use(eventsRouter);
 router.use(stripeRouter);
 router.use(claimRouter);
 router.use(meRouter);
+router.use(outingsRouter);
 
 export default router;

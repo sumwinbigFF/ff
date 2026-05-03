@@ -26,6 +26,7 @@ import type {
   ChallengeWithStats,
   CreateBlurbBody,
   CreateOfferBody,
+  CreateOutingBody,
   CreateSourceLinkBody,
   CreateSubmissionBody,
   CreateVibePlanBody,
@@ -40,8 +41,13 @@ import type {
   ListBlurbsResponse,
   ListChallengesParams,
   ListOffersResponse,
+  ListOutingsResponse,
   ListVibePlansResponse,
+  MyActivity,
   Offer,
+  Outing,
+  OutingDetail,
+  OutingMembership,
   RecordPantryClickBody,
   RecordPantryClickResponse,
   SourceLink,
@@ -52,6 +58,7 @@ import type {
   UpdateOfferBody,
   User,
   UserLeaderboardEntry,
+  UserProfile,
   VibePlan,
   VoteResult,
 } from "./api.schemas";
@@ -203,6 +210,582 @@ export function useGetMe<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Public profile snapshot for any user
+ */
+export const getGetUserProfileUrl = (id: string) => {
+  return `/api/users/${id}`;
+};
+
+export const getUserProfile = async (
+  id: string,
+  options?: RequestInit,
+): Promise<UserProfile> => {
+  return customFetch<UserProfile>(getGetUserProfileUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetUserProfileQueryKey = (id: string) => {
+  return [`/api/users/${id}`] as const;
+};
+
+export const getGetUserProfileQueryOptions = <
+  TData = Awaited<ReturnType<typeof getUserProfile>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getUserProfile>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetUserProfileQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getUserProfile>>> = ({
+    signal,
+  }) => getUserProfile(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getUserProfile>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetUserProfileQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getUserProfile>>
+>;
+export type GetUserProfileQueryError = ErrorType<void>;
+
+/**
+ * @summary Public profile snapshot for any user
+ */
+
+export function useGetUserProfile<
+  TData = Awaited<ReturnType<typeof getUserProfile>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getUserProfile>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetUserProfileQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Lightweight activity counters for the signed-in user
+ */
+export const getGetMyActivityUrl = () => {
+  return `/api/me/activity`;
+};
+
+export const getMyActivity = async (
+  options?: RequestInit,
+): Promise<MyActivity> => {
+  return customFetch<MyActivity>(getGetMyActivityUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMyActivityQueryKey = () => {
+  return [`/api/me/activity`] as const;
+};
+
+export const getGetMyActivityQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMyActivity>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMyActivity>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMyActivityQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyActivity>>> = ({
+    signal,
+  }) => getMyActivity({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMyActivity>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMyActivityQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMyActivity>>
+>;
+export type GetMyActivityQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Lightweight activity counters for the signed-in user
+ */
+
+export function useGetMyActivity<
+  TData = Awaited<ReturnType<typeof getMyActivity>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMyActivity>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMyActivityQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List upcoming outings
+ */
+export const getListOutingsUrl = () => {
+  return `/api/outings`;
+};
+
+export const listOutings = async (
+  options?: RequestInit,
+): Promise<ListOutingsResponse> => {
+  return customFetch<ListOutingsResponse>(getListOutingsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListOutingsQueryKey = () => {
+  return [`/api/outings`] as const;
+};
+
+export const getListOutingsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listOutings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listOutings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListOutingsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listOutings>>> = ({
+    signal,
+  }) => listOutings({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listOutings>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListOutingsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listOutings>>
+>;
+export type ListOutingsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List upcoming outings
+ */
+
+export function useListOutings<
+  TData = Awaited<ReturnType<typeof listOutings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listOutings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListOutingsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a new outing (Pro/Elite only)
+ */
+export const getCreateOutingUrl = () => {
+  return `/api/outings`;
+};
+
+export const createOuting = async (
+  createOutingBody: CreateOutingBody,
+  options?: RequestInit,
+): Promise<Outing> => {
+  return customFetch<Outing>(getCreateOutingUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createOutingBody),
+  });
+};
+
+export const getCreateOutingMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createOuting>>,
+    TError,
+    { data: BodyType<CreateOutingBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createOuting>>,
+  TError,
+  { data: BodyType<CreateOutingBody> },
+  TContext
+> => {
+  const mutationKey = ["createOuting"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createOuting>>,
+    { data: BodyType<CreateOutingBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createOuting(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateOutingMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createOuting>>
+>;
+export type CreateOutingMutationBody = BodyType<CreateOutingBody>;
+export type CreateOutingMutationError = ErrorType<void>;
+
+/**
+ * @summary Create a new outing (Pro/Elite only)
+ */
+export const useCreateOuting = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createOuting>>,
+    TError,
+    { data: BodyType<CreateOutingBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createOuting>>,
+  TError,
+  { data: BodyType<CreateOutingBody> },
+  TContext
+> => {
+  return useMutation(getCreateOutingMutationOptions(options));
+};
+
+/**
+ * @summary Get an outing by ID
+ */
+export const getGetOutingUrl = (id: number) => {
+  return `/api/outings/${id}`;
+};
+
+export const getOuting = async (
+  id: number,
+  options?: RequestInit,
+): Promise<OutingDetail> => {
+  return customFetch<OutingDetail>(getGetOutingUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetOutingQueryKey = (id: number) => {
+  return [`/api/outings/${id}`] as const;
+};
+
+export const getGetOutingQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOuting>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getOuting>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetOutingQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getOuting>>> = ({
+    signal,
+  }) => getOuting(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getOuting>>, TError, TData> & {
+    queryKey: QueryKey;
+  };
+};
+
+export type GetOutingQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOuting>>
+>;
+export type GetOutingQueryError = ErrorType<void>;
+
+/**
+ * @summary Get an outing by ID
+ */
+
+export function useGetOuting<
+  TData = Awaited<ReturnType<typeof getOuting>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getOuting>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOutingQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary RSVP to an outing
+ */
+export const getJoinOutingUrl = (id: number) => {
+  return `/api/outings/${id}/join`;
+};
+
+export const joinOuting = async (
+  id: number,
+  options?: RequestInit,
+): Promise<OutingMembership> => {
+  return customFetch<OutingMembership>(getJoinOutingUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getJoinOutingMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof joinOuting>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof joinOuting>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["joinOuting"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof joinOuting>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return joinOuting(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type JoinOutingMutationResult = NonNullable<
+  Awaited<ReturnType<typeof joinOuting>>
+>;
+
+export type JoinOutingMutationError = ErrorType<void>;
+
+/**
+ * @summary RSVP to an outing
+ */
+export const useJoinOuting = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof joinOuting>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof joinOuting>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getJoinOutingMutationOptions(options));
+};
+
+/**
+ * @summary Cancel an outing RSVP
+ */
+export const getLeaveOutingUrl = (id: number) => {
+  return `/api/outings/${id}/leave`;
+};
+
+export const leaveOuting = async (
+  id: number,
+  options?: RequestInit,
+): Promise<OutingMembership> => {
+  return customFetch<OutingMembership>(getLeaveOutingUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getLeaveOutingMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof leaveOuting>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof leaveOuting>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["leaveOuting"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof leaveOuting>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return leaveOuting(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LeaveOutingMutationResult = NonNullable<
+  Awaited<ReturnType<typeof leaveOuting>>
+>;
+
+export type LeaveOutingMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Cancel an outing RSVP
+ */
+export const useLeaveOuting = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof leaveOuting>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof leaveOuting>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getLeaveOutingMutationOptions(options));
+};
 
 /**
  * @summary Top users by points

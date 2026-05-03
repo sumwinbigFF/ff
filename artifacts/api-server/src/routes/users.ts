@@ -1,8 +1,8 @@
 import { Router, type IRouter } from "express";
-import { db, usersTable, userBadgesTable, challengesTable } from "@workspace/db";
+import { db, usersTable, userBadgesTable, challengesTable, submissionsTable, votesTable } from "@workspace/db";
 import { eq, inArray, desc, and, sql } from "drizzle-orm";
 import { GetMeResponse, GetUserLeaderboardResponse } from "@workspace/api-zod";
-import { isElite, isVibePlus, getWeeklyArenasFounded } from "../lib/elite";
+import { isVibePlus, getWeeklyArenasFounded, isElite } from "../lib/elite";
 
 const router: IRouter = Router();
 
@@ -113,6 +113,83 @@ router.get("/users/leaderboard", async (req, res): Promise<void> => {
     badges: badgesByUser.get(u.id) ?? [],
   }));
   res.json(GetUserLeaderboardResponse.parse(data));
+});
+
+/**
+ * Public profile snapshot. Anyone (signed-in or not) can fetch any user's
+ * leaderboard-grade stats + last 6 plates. Excludes anything tier-bearing
+ * (proCreditsCents, fineFeudTickets, eliteUntil etc.) so the response is
+ * safe to surface without an auth check.
+ */
+router.get("/users/:id", async (req, res): Promise<void> => {
+  const userId = req.params.id;
+  if (!userId || userId === "me" || userId === "leaderboard") {
+    // Avoid colliding with /users/me + /users/leaderboard — Express tries
+    // both routes but a stray "me" reaching here means a misroute; bail.
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (!user) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+  const badges = await db
+    .select()
+    .from(userBadgesTable)
+    .where(eq(userBadgesTable.userId, userId))
+    .orderBy(desc(userBadgesTable.earnedAt));
+
+  // Last 6 plates with their challenge title + denormalized vote count.
+  // Cap is small enough that the (count(*)) per row stays cheap.
+  const plates = await db
+    .select({
+      submissionId: submissionsTable.id,
+      challengeId: submissionsTable.challengeId,
+      challengeTitle: challengesTable.title,
+      mediaUrl: submissionsTable.mediaUrl,
+      caption: submissionsTable.caption,
+      createdAt: submissionsTable.createdAt,
+      voteCount: sql<number>`(
+        SELECT COALESCE(SUM(${votesTable.weight}), 0)::int FROM ${votesTable}
+        WHERE ${votesTable.submissionId} = ${submissionsTable.id}
+      )`,
+    })
+    .from(submissionsTable)
+    .innerJoin(challengesTable, eq(challengesTable.id, submissionsTable.challengeId))
+    .where(eq(submissionsTable.userId, userId))
+    .orderBy(desc(submissionsTable.createdAt))
+    .limit(6);
+
+  // Public profile intentionally omits all tier/credit fields
+  // (proArchitect, masterArchitect, isElite, proCreditsCents, eliteUntil,
+  // fineFeudTickets) so the response is safe to surface to anonymous
+  // visitors and doesn't leak monetization status.
+  res.json({
+    id: user.id,
+    displayName: user.displayName,
+    points: user.points,
+    winCount: user.winCount,
+    submissionCount: user.submissionCount,
+    streakDays: user.streakDays,
+    referralCount: user.referralCount,
+    badges: badges.map((b) => ({
+      id: b.badgeId,
+      name: b.badgeName,
+      description: b.badgeDescription,
+      earnedAt: b.earnedAt,
+    })),
+    recentPlates: plates.map((p) => ({
+      submissionId: p.submissionId,
+      challengeId: p.challengeId,
+      challengeTitle: p.challengeTitle,
+      mediaUrl: p.mediaUrl,
+      caption: p.caption,
+      voteCount: Number(p.voteCount) || 0,
+      createdAt: p.createdAt,
+    })),
+    createdAt: user.createdAt,
+  });
 });
 
 export default router;
