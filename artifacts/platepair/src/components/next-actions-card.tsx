@@ -32,11 +32,8 @@ export function NextActionsCard({
     ? `1-tap shop from ${sponsorName}`
     : "Search the recipe on Instacart";
 
-  // PDF#6 — Pantry click is a conversion-to-revenue event. Fire-and-forget
-  // beacon to /api/events/pantry-click; the backend is idempotent per
-  // (user, challenge) so multiple clicks are safe. Debounced to one
-  // beacon per session per challenge so a confused double-tap doesn't
-  // inflate the funnel even before it hits the server.
+  // PDF#6 — Pantry-click revenue beacon. Idempotent server-side; we also
+  // debounce to one beacon per session per challenge.
   const pantryClick = useRecordPantryClick();
   const beaconedRef = useRef(false);
   const fireBeacon = () => {

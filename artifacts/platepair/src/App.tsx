@@ -1,10 +1,12 @@
 import { useEffect } from "react";
 import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ClerkProvider, SignIn, SignUp } from "@clerk/react";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Navbar } from "@/components/layout/navbar";
 import { I18nProvider } from "@/lib/i18n";
+import { ClaimGateProvider } from "@/components/claim-gate";
 import Home from "@/pages/home";
 import ChallengeDetail from "@/pages/challenge";
 import Leaderboard from "@/pages/leaderboard";
@@ -17,21 +19,16 @@ import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: {
-      retry: 1,
-      refetchOnWindowFocus: false,
-    },
+    queries: { retry: 1, refetchOnWindowFocus: false },
   },
 });
 
-// PDF#3 §1+§5 — Referral capture bridge. Architect share URLs land users
-// on a frontend route like `/feed?ref=<architectId>` or, after client-side
-// navigation, `/?ref=<id>&prefill=…`. The session cookie is only set when
-// an /api endpoint sees `?ref=`, so we forward it to /api/users/me once
-// per landing and then strip it via history.replaceState. Depending on
-// wouter's location ensures the effect re-runs on every SPA navigation,
-// not just the initial mount — otherwise a /feed → /?ref=… click misses
-// the capture entirely.
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
+
+// Referral capture bridge — see PDF#3 §1+§5. The /api endpoint is what
+// reads ?ref=, so forward once on landing, then strip from the URL.
 function useReferralCapture() {
   const [location] = useLocation();
   useEffect(() => {
@@ -39,18 +36,31 @@ function useReferralCapture() {
     const params = new URLSearchParams(window.location.search);
     const ref = params.get("ref");
     if (!ref) return;
-    const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-    fetch(`${base}/api/users/me?ref=${encodeURIComponent(ref)}`, {
+    fetch(`${basePath}/api/users/me?ref=${encodeURIComponent(ref)}`, {
       credentials: "include",
-    }).catch(() => {
-      /* attribution is best-effort */
-    });
+    }).catch(() => { /* best-effort */ });
     params.delete("ref");
     const remaining = params.toString();
     const cleanUrl =
       window.location.pathname + (remaining ? `?${remaining}` : "") + window.location.hash;
     window.history.replaceState({}, "", cleanUrl);
   }, [location]);
+}
+
+function SignInPage() {
+  return (
+    <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center bg-background px-4 py-12">
+      <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />
+    </div>
+  );
+}
+
+function SignUpPage() {
+  return (
+    <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center bg-background px-4 py-12">
+      <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} />
+    </div>
+  );
 }
 
 function Router() {
@@ -68,6 +78,8 @@ function Router() {
           <Route path="/invite/:token" component={InviteAccept} />
           <Route path="/leaderboard" component={Leaderboard} />
           <Route path="/winners" component={Winners} />
+          <Route path="/sign-in/*?" component={SignInPage} />
+          <Route path="/sign-up/*?" component={SignUpPage} />
           <Route component={NotFound} />
         </Switch>
       </main>
@@ -75,16 +87,50 @@ function Router() {
   );
 }
 
+function ClerkRoutedRouter() {
+  const [, setLocation] = useLocation();
+  return (
+    <ClerkProvider
+      publishableKey={clerkPubKey}
+      proxyUrl={clerkProxyUrl}
+      signInUrl={`${basePath}/sign-in`}
+      signUpUrl={`${basePath}/sign-up`}
+      signInFallbackRedirectUrl={basePath || "/"}
+      signUpFallbackRedirectUrl={basePath || "/"}
+      routerPush={(to) => {
+        const stripped = basePath && to.startsWith(basePath) ? to.slice(basePath.length) || "/" : to;
+        setLocation(stripped);
+      }}
+      routerReplace={(to) => {
+        const stripped = basePath && to.startsWith(basePath) ? to.slice(basePath.length) || "/" : to;
+        setLocation(stripped, { replace: true });
+      }}
+    >
+      <ClaimGateProvider>
+        <Router />
+      </ClaimGateProvider>
+    </ClerkProvider>
+  );
+}
+
 function App() {
+  if (!clerkPubKey) {
+    // Fail loud in dev; in prod this should be set by Replit's Clerk integration.
+    return (
+      <div className="p-8 font-mono text-sm text-destructive">
+        Missing VITE_CLERK_PUBLISHABLE_KEY. Set it via the Auth pane.
+      </div>
+    );
+  }
   return (
     <QueryClientProvider client={queryClient}>
       <I18nProvider>
-      <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
-        </WouterRouter>
-        <Toaster />
-      </TooltipProvider>
+        <TooltipProvider>
+          <WouterRouter base={basePath}>
+            <ClerkRoutedRouter />
+          </WouterRouter>
+          <Toaster />
+        </TooltipProvider>
       </I18nProvider>
     </QueryClientProvider>
   );

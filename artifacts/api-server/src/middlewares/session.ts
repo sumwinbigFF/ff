@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { randomUUID, createHmac, timingSafeEqual } from "crypto";
+import { getAuth } from "@clerk/express";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
@@ -89,6 +90,34 @@ export async function sessionMiddleware(
       id: userId,
       displayName: generateDisplayName(),
     }).onConflictDoNothing();
+  }
+
+  // PDF#6 — If the request carries a Clerk session AND that Clerk identity
+  // is already linked to a different ff_uid row, prefer the canonical
+  // (claimed) row and re-issue the cookie. This makes the claim flow
+  // self-healing and prevents two anonymous identities from ever forking.
+  let clerkUserId: string | null = null;
+  try {
+    clerkUserId = getAuth(req)?.userId ?? null;
+  } catch {
+    /* getAuth throws when clerkMiddleware hasn't decorated this request — ignore */
+  }
+  if (clerkUserId) {
+    const [linked] = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(eq(usersTable.clerkUserId, clerkUserId))
+      .limit(1);
+    if (linked && linked.id !== userId) {
+      userId = linked.id;
+      res.cookie(COOKIE_NAME, sign(userId), {
+        maxAge: COOKIE_MAX_AGE,
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+      });
+    }
   }
 
   req.userId = userId;

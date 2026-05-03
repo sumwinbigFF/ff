@@ -1,13 +1,14 @@
+import { useState } from "react";
 import { useGetMe, useGetMyReferrals } from "@workspace/api-client-react";
 import { ReferralImpact } from "@/components/referral-impact";
 import { OfferSlab } from "@/components/offer-slab";
 import { Sparkles, Lock, ChefHat, Coffee, Cake } from "lucide-react";
 import { useI18n, CATEGORY_KEYS } from "@/lib/i18n";
+import { useClaimGate } from "@/components/claim-gate";
+import { useToast } from "@/hooks/use-toast";
 
-// PDF#3 §3 — Architect Dashboard. Single page that surfaces everything an
-// Architect can do to compound: referral impact + tier progress + the
-// Hosted Menu (gated to Master Architects). The page gracefully degrades
-// for users who haven't founded yet, showing what they're working toward.
+// PDF#3 §3 — Architect Dashboard: referral impact, tier progress, and the
+// Hosted Menu (gated to Master Architects).
 export default function ArchitectDashboard() {
   const { data: me, isLoading: meLoading } = useGetMe();
   const { data: referrals, isLoading: refLoading } = useGetMyReferrals();
@@ -42,15 +43,10 @@ export default function ArchitectDashboard() {
           <>
             <ReferralImpact data={referrals} meId={me.id} />
 
-            {/* PDF#5 §2 — Bagel/Eclair micro-upgrade hooks. Visual-only
-                until Stripe is wired; the copy + tile pattern is what
-                converts, per spec. */}
+            {/* PDF#5 §2 — Bagel ($5 Vibe+) / Eclair ($10 Elite) live checkout. */}
             {!me.isElite && <BagelEclairTiles />}
 
-            {/* PDF#4 §4 — Monthly Chef Badge surface (placeholder until
-                category leaderboards are wired). Renders all 6 categories
-                with a "stay tuned" line so the user understands what
-                they're competing for once Top-100 unlocks per category. */}
+            {/* PDF#4 §4 — Monthly Chef Badges, one link per category. */}
             <ChefBadgeSection isElite={!!me.isElite} />
 
 
@@ -84,6 +80,45 @@ export default function ArchitectDashboard() {
 
 function BagelEclairTiles() {
   const { t } = useI18n();
+  const requireClaim = useClaimGate();
+  const { toast } = useToast();
+  const [pending, setPending] = useState<"bagel" | "eclair" | null>(null);
+
+  async function startCheckout(pack: "bagel" | "eclair") {
+    requireClaim(async () => {
+      setPending(pack);
+      try {
+        const res = await fetch(
+          `${import.meta.env.BASE_URL}api/checkout/elite-pack`,
+          {
+            method: "POST",
+            credentials: "include",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ pack }),
+          },
+        );
+        if (!res.ok) {
+          const j = (await res.json().catch(() => ({}))) as { error?: string };
+          toast({
+            title: j.error ?? "Checkout unavailable",
+            variant: "destructive",
+          });
+          setPending(null);
+          return;
+        }
+        const j = (await res.json()) as { url?: string };
+        if (j.url) {
+          window.location.href = j.url;
+        } else {
+          setPending(null);
+        }
+      } catch {
+        toast({ title: "Network error — try again.", variant: "destructive" });
+        setPending(null);
+      }
+    });
+  }
+
   return (
     <section
       className="grid grid-cols-1 sm:grid-cols-2 gap-3"
@@ -99,11 +134,12 @@ function BagelEclairTiles() {
         <p className="text-xs text-muted-foreground leading-snug">{t("elite.bagel.body")}</p>
         <button
           type="button"
-          disabled
-          className="w-full rounded-xl bg-amber-500/20 text-amber-700 text-xs font-semibold py-2 cursor-not-allowed"
+          onClick={() => startCheckout("bagel")}
+          disabled={pending !== null}
+          className="w-full rounded-xl bg-amber-500 text-white text-xs font-semibold py-2 hover:bg-amber-600 transition-colors disabled:opacity-60 disabled:cursor-wait"
           data-testid="bagel-cta"
         >
-          {t("elite.cta_soon")}
+          {pending === "bagel" ? "Opening checkout…" : "Get Bagel — $5"}
         </button>
       </div>
       <div className="rounded-2xl border border-pink-500/40 bg-gradient-to-br from-pink-50 to-rose-50 dark:from-pink-950/20 dark:to-rose-950/20 p-4 space-y-2">
@@ -116,11 +152,12 @@ function BagelEclairTiles() {
         <p className="text-xs text-muted-foreground leading-snug">{t("elite.eclair.body")}</p>
         <button
           type="button"
-          disabled
-          className="w-full rounded-xl bg-pink-500/20 text-pink-700 text-xs font-semibold py-2 cursor-not-allowed"
+          onClick={() => startCheckout("eclair")}
+          disabled={pending !== null}
+          className="w-full rounded-xl bg-pink-500 text-white text-xs font-semibold py-2 hover:bg-pink-600 transition-colors disabled:opacity-60 disabled:cursor-wait"
           data-testid="eclair-cta"
         >
-          {t("elite.cta_soon")}
+          {pending === "eclair" ? "Opening checkout…" : "Get Eclair — $10"}
         </button>
       </div>
     </section>
@@ -129,9 +166,6 @@ function BagelEclairTiles() {
 
 function ChefBadgeSection({ isElite }: { isElite: boolean }) {
   const { t } = useI18n();
-  // PDF#6 — No "stay tuned" placeholders. Each category is a real link to
-  // the filtered Feed view, so a user can immediately go fight for the
-  // badge in any of the six tracks.
   return (
     <section
       className="rounded-2xl border border-border bg-card p-5 space-y-3"

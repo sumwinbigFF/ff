@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { PhaseTimeline, type Phase } from "@/components/phase-timeline";
 import { NextActionsCard } from "@/components/next-actions-card";
 import { ArenaHeader } from "@/components/arena-header";
+import { useClaimGate } from "@/components/claim-gate";
 import { TeamView } from "@/components/team-view";
 import { SurveyCard } from "@/components/survey-card";
 import { OfferSlab } from "@/components/offer-slab";
@@ -112,6 +113,7 @@ function DuelSide({
   accentClass: string;
 }) {
   const vote = useVote(challengeId);
+  const requireClaim = useClaimGate();
   const disabled = vote.isPending || isOwn || !canVote;
   return (
     <div className="flex flex-col bg-card rounded-2xl border border-border overflow-hidden recipe-shadow">
@@ -130,7 +132,7 @@ function DuelSide({
           <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{s.caption}</p>
         </div>
         <Button
-          onClick={() => vote.mutate({ submissionId: s.id })}
+          onClick={() => requireClaim(() => vote.mutate({ submissionId: s.id }))}
           disabled={disabled}
           variant={s.hasVoted ? "default" : "outline"}
           size="lg"
@@ -153,6 +155,7 @@ function PlateCard({
   s, challengeId, isOwn, canVote,
 }: { s: SubmissionWithVotes; challengeId: number; isOwn: boolean; canVote: boolean }) {
   const vote = useVote(challengeId);
+  const requireClaim = useClaimGate();
   return (
     <article className="overflow-hidden bg-card rounded-2xl border border-border group recipe-shadow">
       <div className="aspect-square overflow-hidden bg-muted">
@@ -171,7 +174,7 @@ function PlateCard({
           )}
         </div>
         <Button
-          onClick={() => vote.mutate({ submissionId: s.id })}
+          onClick={() => requireClaim(() => vote.mutate({ submissionId: s.id }))}
           disabled={vote.isPending || isOwn || !canVote}
           variant={s.hasVoted ? "default" : "outline"}
           className={cn("w-full font-semibold gap-2 rounded-xl", s.hasVoted && "bg-primary hover:bg-primary/90")}
@@ -200,6 +203,8 @@ function SubmitDialog({
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  const requireClaim = useClaimGate();
+
   const create = useCreateSubmission({
     mutation: {
       onSuccess: () => {
@@ -215,15 +220,17 @@ function SubmitDialog({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!mediaUrl.trim() || !caption.trim()) return;
-    create.mutate({
-      challengeId,
-      data: {
-        mediaUrl: mediaUrl.trim(),
-        caption: caption.trim(),
-        cost: cost ? Number(cost) : undefined,
-        ingredients: ingredients.trim() || undefined,
-      },
-    });
+    requireClaim(() =>
+      create.mutate({
+        challengeId,
+        data: {
+          mediaUrl: mediaUrl.trim(),
+          caption: caption.trim(),
+          cost: cost ? Number(cost) : undefined,
+          ingredients: ingredients.trim() || undefined,
+        },
+      }),
+    );
   }
 
   return (

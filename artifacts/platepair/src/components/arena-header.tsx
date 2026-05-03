@@ -5,11 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-// PDF#6 — Unified "Integration Hub" header strip that lives above every
-// Arena. At a glance: who you are, what you've earned, and the next
-// milestone. For Elite users we show the badge; for non-Elite we show a
-// progress bar toward the next 100-pt milestone with an Unlock Elite
-// CTA. Header is a soft conversion surface — it never blocks browsing.
+// PDF#6 — Arena header: identity + next milestone + Elite CTA.
 const NEXT_MILESTONE = 100;
 
 function nextMilestone(points: number): number {
@@ -36,11 +32,7 @@ export function ArenaHeader() {
     );
   }
 
-  // For users who have just hit a milestone exactly (e.g. 100 / 1000),
-  // we surface the *just-cleared* one with a full bar instead of
-  // immediately collapsing them back to 0% on the next chunk. This rewards
-  // the moment instead of erasing it. The next page-load (or any new
-  // point earned) will roll forward to the next milestone naturally.
+  // Show the just-cleared milestone full instead of collapsing to 0%.
   const justClearedExactMilestone =
     me.points === 100 || me.points === 250 || me.points === 500
     || me.points === 1000 || (me.points > 1000 && me.points % 500 === 0);

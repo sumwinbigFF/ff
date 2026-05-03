@@ -13,7 +13,7 @@ function getStripe(): Stripe | null {
   if (_stripe) return _stripe;
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) return null;
-  _stripe = new Stripe(key, { apiVersion: "2024-06-20" as Stripe.LatestApiVersion });
+  _stripe = new Stripe(key);
   return _stripe;
 }
 
@@ -95,18 +95,27 @@ export async function stripeWebhookHandler(req: Request, res: express.Response):
     const ffUid = session.metadata?.ff_uid;
     const pack = session.metadata?.pack as Pack | undefined;
     if (ffUid && (pack === "bagel" || pack === "eclair")) {
-      const days = 30;
-      // Both packs extend proUntil by 30d. Eclair flips proArchitect=true
-      // (full Elite — vote weight 5, full leaderboard); Bagel just bumps
-      // proUntil so the user gets the time-bound Vibe+ surface.
-      await db
-        .update(usersTable)
-        .set({
-          proUntil: sql`GREATEST(COALESCE(${usersTable.proUntil}, NOW()), NOW()) + INTERVAL '${sql.raw(String(days))} days'`,
-          proArchitect: pack === "eclair" ? true : usersTable.proArchitect,
-        })
-        .where(eq(usersTable.id, ffUid));
-      logger.info({ ffUid, pack }, "stripe pack credited");
+      // Idempotency — Stripe retries webhook deliveries; we MUST NOT
+      // credit twice. processed_stripe_events has event.id as PK, so
+      // INSERT ON CONFLICT DO NOTHING returns 0 rows for duplicates.
+      const inserted = await db.execute(
+        sql`INSERT INTO processed_stripe_events (event_id) VALUES (${event.id}) ON CONFLICT DO NOTHING RETURNING event_id`,
+      );
+      const isFirstDelivery = (inserted.rowCount ?? 0) > 0;
+      if (isFirstDelivery) {
+        const days = 30;
+        // Both packs extend proUntil by 30d; Eclair also flips proArchitect=true.
+        await db
+          .update(usersTable)
+          .set({
+            proUntil: sql`GREATEST(COALESCE(${usersTable.proUntil}, NOW()), NOW()) + INTERVAL '${sql.raw(String(days))} days'`,
+            proArchitect: pack === "eclair" ? true : usersTable.proArchitect,
+          })
+          .where(eq(usersTable.id, ffUid));
+        logger.info({ ffUid, pack, eventId: event.id }, "stripe pack credited");
+      } else {
+        logger.info({ eventId: event.id }, "stripe webhook duplicate ignored");
+      }
     }
   }
 

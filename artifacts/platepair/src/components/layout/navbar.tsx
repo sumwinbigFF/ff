@@ -1,8 +1,9 @@
 import { Link, useLocation } from "wouter";
 import {
   Salad, Trophy, Award, Menu, Sparkles, Crown, LayoutDashboard, Flame, Globe,
-  CalendarClock,
+  CalendarClock, LogIn, LogOut,
 } from "lucide-react";
+import { useClerk, useUser } from "@clerk/react";
 import { Button } from "@/components/ui/button";
 import { useGetMe } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
@@ -29,7 +30,10 @@ export function Navbar() {
   const { data: user } = useGetMe();
   const [location] = useLocation();
   const { t, locale, setLocale } = useI18n();
+  const { signOut } = useClerk();
+  const { isSignedIn } = useUser();
   const showArchitectLink = !!user && (user.proArchitect || user.referralCount > 0);
+  const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
   function navLinkClass(path: string) {
     return cn(
@@ -109,6 +113,24 @@ export function Navbar() {
           <Button variant="ghost" size="icon" className="md:hidden">
             <Menu className="w-5 h-5" />
           </Button>
+          {isSignedIn === false && (
+            <Link href="/sign-in">
+              <Button variant="outline" size="sm" className="rounded-xl gap-1.5" data-testid="nav-sign-in">
+                <LogIn className="w-3.5 h-3.5" /> Sign in
+              </Button>
+            </Link>
+          )}
+          {isSignedIn === true && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="rounded-xl gap-1.5"
+              data-testid="nav-sign-out"
+              onClick={() => signOut({ redirectUrl: basePath || "/" })}
+            >
+              <LogOut className="w-3.5 h-3.5" /> Sign out
+            </Button>
+          )}
           {user ? (
             <div className="flex items-center gap-3">
               {user.isElite && (

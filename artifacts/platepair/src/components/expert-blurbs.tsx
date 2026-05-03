@@ -15,18 +15,15 @@ import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { Sparkles, ThumbsUp, MessageSquareQuote } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useClaimGate } from "@/components/claim-gate";
 
-// PDF#4 §2 — Expert Blurbs. 7-word "Community Wisdom" attached to an
-// Arena. List sorted server-side by vote_count DESC; we add an inline
-// composer + per-blurb upvote toggle. Live polling on the parent
-// challenge query (refetchInterval) keeps the count synced; we also
-// invalidate the dedicated blurbs query on mutate so the local card
-// updates instantly without waiting for the next poll.
+// PDF#4 §2 — Expert Blurbs. 7-word "Community Wisdom" with vote toggle.
 export function ExpertBlurbs({ challengeId }: { challengeId: number }) {
   const { t } = useI18n();
   const { toast } = useToast();
   const qc = useQueryClient();
   const { data: me } = useGetMe();
+  const requireClaim = useClaimGate();
   const { data, isLoading } = useListBlurbs(challengeId, {
     query: {
       queryKey: getListBlurbsQueryKey(challengeId),
@@ -66,7 +63,7 @@ export function ExpertBlurbs({ challengeId }: { challengeId: number }) {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!canSubmit) return;
-    create.mutate({ id: challengeId, data: { body: body.trim() } });
+    requireClaim(() => create.mutate({ id: challengeId, data: { body: body.trim() } }));
   }
 
   return (
@@ -147,9 +144,11 @@ export function ExpertBlurbs({ challengeId }: { challengeId: number }) {
                   size="sm"
                   variant={b.hasVoted ? "default" : "outline"}
                   onClick={() =>
-                    b.hasVoted
-                      ? unvote.mutate({ id: b.id })
-                      : vote.mutate({ id: b.id })
+                    requireClaim(() =>
+                      b.hasVoted
+                        ? unvote.mutate({ id: b.id })
+                        : vote.mutate({ id: b.id }),
+                    )
                   }
                   disabled={vote.isPending || unvote.isPending}
                   data-testid={`blurb-vote-${b.id}`}

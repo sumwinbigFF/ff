@@ -12,12 +12,9 @@ import { CalendarDays, MapPin, Ticket, Sparkles, ChefHat, Lock } from "lucide-re
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { useClaimGate } from "@/components/claim-gate";
 
-// PDF#5 §5 — "Planner dashboard". Single-page list of the user's
-// scheduled cooks with the vibe report we captured at plan time. The
-// Cheers-style "everybody knows your name" greeting and ticket counter
-// give the page a personal, social anchor without adding a separate
-// social tab to the nav.
+// PDF#5 §5 — Planner dashboard: scheduled cooks + vibe report + tickets.
 
 function formatDate(iso: string): string {
   // YYYY-MM-DD → human "Sat, May 9".
@@ -31,6 +28,7 @@ export default function PlannerPage() {
   const { data, isLoading } = useListMyVibePlans();
   const { toast } = useToast();
   const qc = useQueryClient();
+  const requireClaim = useClaimGate();
 
   const complete = useCompleteVibePlan({
     mutation: {
@@ -144,7 +142,7 @@ export default function PlannerPage() {
                     <Button
                       size="sm"
                       className="rounded-xl whitespace-nowrap"
-                      onClick={() => complete.mutate({ id: p.id })}
+                      onClick={() => requireClaim(() => complete.mutate({ id: p.id }))}
                       disabled={complete.isPending}
                       data-testid={`plan-${p.id}-mark-cooked`}
                     >
