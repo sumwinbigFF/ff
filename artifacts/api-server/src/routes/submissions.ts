@@ -95,6 +95,23 @@ router.post("/challenges/:challengeId/submissions", requireClaimed, async (req, 
         return { kind: "limit" as const, max: challenge.max_submissions_per_user };
       }
     }
+    // PDF "FineFeud Architect" §1 — Global Arenas cap at 99 distinct
+    // challengers (cooks). Returning cooks adding more plates are fine
+    // (still gated by maxSubmissionsPerUser); the cap only blocks net-new
+    // cooks once 99 unique users have already submitted at least one plate.
+    const [hasMine] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(submissionsTable)
+      .where(and(eq(submissionsTable.challengeId, challenge.id), eq(submissionsTable.userId, req.userId)));
+    if (Number(hasMine?.n ?? 0) === 0) {
+      const [{ cooks }] = await tx
+        .select({ cooks: sql<number>`count(distinct ${submissionsTable.userId})::int` })
+        .from(submissionsTable)
+        .where(eq(submissionsTable.challengeId, challenge.id));
+      if (Number(cooks ?? 0) >= 99) {
+        return { kind: "arenaFull" as const };
+      }
+    }
     const [submission] = await tx
       .insert(submissionsTable)
       .values({
@@ -126,6 +143,13 @@ router.post("/challenges/:challengeId/submissions", requireClaimed, async (req, 
   if (txResult.kind === "limit") {
     res.status(409).json({
       error: `Limit reached: ${txResult.max} plate${txResult.max === 1 ? "" : "s"} per cook in this arena.`,
+    });
+    return;
+  }
+  if (txResult.kind === "arenaFull") {
+    res.status(409).json({
+      error: "This Global Arena is full — 99 cooks already in. Find another arena or start your own.",
+      code: "arena_full",
     });
     return;
   }

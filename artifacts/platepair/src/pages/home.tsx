@@ -26,6 +26,7 @@ import {
   Send, Plus, ChefHat, Link as LinkIcon, Music2, Instagram, Youtube, Facebook, Globe,
   ArrowRight, Users, ClipboardPaste, UtensilsCrossed, Vote, Trophy, Sparkles, Heart, Lock,
 } from "lucide-react";
+import { BattleCreditsBadge } from "@/components/battle-credits-badge";
 import type { Phase } from "@/components/phase-timeline";
 
 function fmtShort(ms: number): string {
@@ -320,6 +321,9 @@ export default function Home() {
                 and the community picks the best plate.
               </p>
 
+              <div className="mb-3">
+                <BattleCreditsBadge />
+              </div>
               <form onSubmit={handleSubmit}>
                 <div className="flex flex-col sm:flex-row gap-2 p-2 bg-card rounded-2xl recipe-shadow border border-border">
                   <div className="flex-1 flex items-center gap-2 px-3">

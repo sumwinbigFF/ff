@@ -579,8 +579,13 @@ export default function ChallengeDetail() {
                 />
                 <div className="grid grid-cols-2 gap-4 pt-4 mt-4 border-t border-border/60">
                   <div>
-                    <div className="font-display font-semibold text-2xl">{challenge.submissionCount}</div>
-                    <div className="font-eyebrow text-[10px] text-muted-foreground mt-0.5">Cooks</div>
+                    <div className="font-display font-semibold text-2xl" data-testid="cook-count">
+                      {challenge.submissionCount}
+                      <span className="text-sm text-muted-foreground font-normal"> / 99</span>
+                    </div>
+                    <div className="font-eyebrow text-[10px] text-muted-foreground mt-0.5">
+                      Cooks {challenge.submissionCount >= 99 ? "— Arena full" : "in Global Arena"}
+                    </div>
                   </div>
                   <div>
                     <div className="font-display font-semibold text-2xl text-primary">{challenge.voteCount}</div>

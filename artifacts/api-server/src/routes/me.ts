@@ -1,10 +1,68 @@
 import { Router, type IRouter } from "express";
-import { db, challengesTable, sourceLinksTable } from "@workspace/db";
+import { db, challengesTable, sourceLinksTable, usersTable } from "@workspace/db";
 import { eq, or, desc, sql } from "drizzle-orm";
 import { lifecycleDates, computePhase } from "../lib/lifecycle";
 import { requireClaimed } from "../middlewares/requireClaimed";
+import {
+  isElite,
+  getWeeklyArenasFounded,
+  FREE_TIER_WEEKLY_ARENA_CAP,
+} from "../lib/elite";
 
 const router: IRouter = Router();
+
+/**
+ * PDF "FineFeud Architect" §1 — Battle Credits.
+ * Free tier: 1 link-to-battle conversion per rolling 7d.
+ * Elite (proArchitect / masterArchitect / eliteUntil>now): unlimited.
+ *
+ * Returns a UI-friendly snapshot the dashboard pill consumes. Unauth users
+ * get a guest payload (1 free credit, 0 used) so the badge still renders.
+ */
+router.get("/me/credits", async (req, res): Promise<void> => {
+  if (!req.userId) {
+    res.json({
+      isPro: false,
+      limit: FREE_TIER_WEEKLY_ARENA_CAP,
+      used: 0,
+      remaining: FREE_TIER_WEEKLY_ARENA_CAP,
+      resetAt: null,
+    });
+    return;
+  }
+  const [me] = await db
+    .select({
+      proArchitect: usersTable.proArchitect,
+      proUntil: usersTable.proUntil,
+      eliteUntil: usersTable.eliteUntil,
+      masterArchitect: usersTable.masterArchitect,
+    })
+    .from(usersTable)
+    .where(eq(usersTable.id, req.userId))
+    .limit(1);
+  if (me && isElite(me)) {
+    res.json({ isPro: true, limit: null, used: 0, remaining: null, resetAt: null });
+    return;
+  }
+  const used = await getWeeklyArenasFounded(req.userId);
+  const limit = FREE_TIER_WEEKLY_ARENA_CAP;
+  const remaining = Math.max(0, limit - used);
+  // Approximate reset: 7 days after the user's oldest founded arena in the
+  // current window. Cheap query — same table the cap check already hits.
+  const [oldest] = await db
+    .select({ createdAt: challengesTable.createdAt })
+    .from(challengesTable)
+    .where(
+      sql`${challengesTable.founderId} = ${req.userId}
+        AND ${challengesTable.createdAt} >= NOW() - INTERVAL '7 days'`,
+    )
+    .orderBy(challengesTable.createdAt)
+    .limit(1);
+  const resetAt = oldest
+    ? new Date(new Date(oldest.createdAt).getTime() + 7 * 24 * 60 * 60 * 1000)
+    : null;
+  res.json({ isPro: false, limit, used, remaining, resetAt });
+});
 
 /**
  * PDF spec §2 (Tri-Role Dashboard) — personalized list of every Arena the

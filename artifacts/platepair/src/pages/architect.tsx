@@ -1,11 +1,22 @@
 import { useState } from "react";
-import { useGetMe, useGetMyReferrals } from "@workspace/api-client-react";
+import { useLocation } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useGetMe,
+  useGetMyReferrals,
+  useCreateSourceLink,
+  getListActiveChallengesQueryKey,
+  getListChallengesQueryKey,
+} from "@workspace/api-client-react";
 import { ReferralImpact } from "@/components/referral-impact";
 import { OfferSlab } from "@/components/offer-slab";
-import { Sparkles, Lock, ChefHat, Coffee, Cake } from "lucide-react";
+import { BattleCreditsBadge } from "@/components/battle-credits-badge";
+import { Sparkles, Lock, ChefHat, Coffee, Cake, Link as LinkIcon, Send } from "lucide-react";
 import { useI18n, CATEGORY_KEYS } from "@/lib/i18n";
 import { useClaimGate } from "@/components/claim-gate";
 import { useToast } from "@/hooks/use-toast";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 // PDF#3 §3 — Architect Dashboard: referral impact, tier progress, and the
 // Hosted Menu (gated to Master Architects).
@@ -34,6 +45,13 @@ export default function ArchitectDashboard() {
             Track every rival you've recruited, see how their plates are landing, and unlock your Hosted Menu when you hit Master tier.
           </p>
         </header>
+
+        {/* PDF "FineFeud Architect" §1 — ever-present "Paste Hack Link"
+            command center input. Lives at the top of the Architect Dashboard
+            so every visit converts a link into a Battle in one tap. The
+            BattleCreditsBadge makes the 1/week scarcity legible. */}
+        <ArchitectPastePanel />
+
 
         {meLoading || refLoading || !me || !referrals ? (
           <div className="rounded-2xl border border-border bg-card p-8 text-center text-muted-foreground">
@@ -75,6 +93,99 @@ export default function ArchitectDashboard() {
         )}
       </div>
     </div>
+  );
+}
+
+function ArchitectPastePanel() {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const requireClaim = useClaimGate();
+  const [url, setUrl] = useState("");
+
+  const createLink = useCreateSourceLink({
+    mutation: {
+      onSuccess: (resp) => {
+        queryClient.invalidateQueries({ queryKey: getListActiveChallengesQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getListChallengesQueryKey() });
+        setUrl("");
+        toast({ title: "Arena created", description: "Time to recruit." });
+        setLocation(`/challenges/${resp.challenge.id}`);
+      },
+      onError: (err: unknown) => {
+        const e = err as { response?: { data?: { error?: string; upgradePrompt?: string } } };
+        const msg = e?.response?.data?.error;
+        toast({
+          title: msg ?? "Could not create arena",
+          description: e?.response?.data?.upgradePrompt === "elite"
+            ? "Upgrade to FineFeud Elite for unlimited weekly battles."
+            : "Check the link and try again.",
+          variant: "destructive",
+        });
+      },
+    },
+  });
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = url.trim();
+    if (!trimmed) return;
+    if (!/^https?:\/\//i.test(trimmed)) {
+      toast({
+        title: "Invalid link",
+        description: "Paste a full URL starting with https://",
+        variant: "destructive",
+      });
+      return;
+    }
+    requireClaim(() =>
+      createLink.mutate({
+        data: { url: trimmed, visibility: "public", category: "global_fusion" },
+      }),
+    );
+  }
+
+  return (
+    <section
+      data-testid="architect-paste-panel"
+      className="rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/5 to-amber-500/5 p-4 sm:p-5 space-y-3"
+    >
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <p className="font-eyebrow text-[10px] text-primary">Command center</p>
+          <h2 className="font-display font-semibold text-lg sm:text-xl leading-tight">
+            Paste a Hack Link → Found a Battle
+          </h2>
+        </div>
+        <BattleCreditsBadge />
+      </div>
+      <form onSubmit={handleSubmit}>
+        <div className="flex flex-col sm:flex-row gap-2 p-2 bg-card rounded-2xl border border-border">
+          <div className="flex-1 flex items-center gap-2 px-3">
+            <LinkIcon className="w-4 h-4 text-muted-foreground shrink-0" />
+            <Input
+              type="url"
+              placeholder="Paste a TikTok, IG, YouTube, or FB food link…"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              className="border-0 shadow-none focus-visible:ring-0 text-sm px-0 bg-transparent"
+              disabled={createLink.isPending}
+              autoComplete="off"
+              inputMode="url"
+              data-testid="architect-paste-input"
+            />
+          </div>
+          <Button
+            type="submit"
+            disabled={createLink.isPending || !url.trim()}
+            className="font-semibold shrink-0 rounded-xl gap-1.5"
+            data-testid="architect-paste-submit"
+          >
+            {createLink.isPending ? "Building…" : <>Found Arena <Send className="w-4 h-4" /></>}
+          </Button>
+        </div>
+      </form>
+    </section>
   );
 }
 
