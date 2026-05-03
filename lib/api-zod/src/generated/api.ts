@@ -682,6 +682,44 @@ export const AcceptInviteResponse = zod.object({
 });
 
 /**
+ * Elastic Lifecycle spec §2-§3. The caller must currently hold a
+Tri-Role slot (Founder, Partner, Judge A, or Judge B) on a
+challenge whose phase is still `pending` (Tri-Role not yet
+complete). Behavior depends on role + remaining filled slots:
+
+  * Non-founder leaves: their slot is cleared and the Arena
+    keeps recruiting.
+  * Founder leaves AND >= 2 other slots are filled: ownership
+    transfers to the Partner (or, if no Partner, the first
+    Judge) and the Arena proceeds.
+  * Founder leaves AND < 2 other slots are filled: Arena is
+    voided (status='closed') so unbalanced play is impossible.
+
+ * @summary Leave (or close) an Arena that is still in the Registration phase
+ */
+export const LeaveArenaParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const LeaveArenaResponse = zod.object({
+  challengeId: zod.number(),
+  outcome: zod
+    .enum(["continued", "transferred", "voided"])
+    .describe(
+      "`continued` — your slot was cleared and the Arena keeps recruiting.\n`transferred` — you were Founder; ownership moved to a remaining\nparticipant and the Arena keeps going.\n`voided` — you were Founder and too few participants remained;\nthe Arena was closed.\n",
+    ),
+  newFounderId: zod
+    .string()
+    .nullish()
+    .describe(
+      "User id of the new founder when outcome=transferred. Null otherwise.",
+    ),
+  remainingFilledSlots: zod
+    .number()
+    .describe("How many Tri-Role slots are filled after the leave."),
+});
+
+/**
  * @summary Top 3 submissions for a challenge
  */
 export const GetChallengeLeaderboardParams = zod.object({

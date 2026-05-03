@@ -36,7 +36,10 @@ export function voteWeightFor(u: EliteUser | null | undefined, now?: Date): numb
   return isElite(u, now) ? VOTE_WEIGHT_ELITE : VOTE_WEIGHT_FREE;
 }
 
-export const FREE_TIER_WEEKLY_ARENA_CAP = 1;
+// PDF "Elastic Lifecycle" §1 — Free tier weekly conversion cap raised
+// from 1 → 2 on 2026-05-03 to reduce commitment anxiety while keeping
+// scarcity that motivates Elite upgrades.
+export const FREE_TIER_WEEKLY_ARENA_CAP = 2;
 export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export async function getWeeklyArenasFounded(

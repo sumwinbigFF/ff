@@ -36,6 +36,7 @@ import type {
   GetMyReferralsResponse,
   HealthStatus,
   LeaderboardEntry,
+  LeaveArenaResponse,
   ListBlurbsResponse,
   ListChallengesParams,
   ListOffersResponse,
@@ -961,6 +962,103 @@ export const useAcceptInvite = <
   TContext
 > => {
   return useMutation(getAcceptInviteMutationOptions(options));
+};
+
+/**
+ * Elastic Lifecycle spec §2-§3. The caller must currently hold a
+Tri-Role slot (Founder, Partner, Judge A, or Judge B) on a
+challenge whose phase is still `pending` (Tri-Role not yet
+complete). Behavior depends on role + remaining filled slots:
+
+  * Non-founder leaves: their slot is cleared and the Arena
+    keeps recruiting.
+  * Founder leaves AND >= 2 other slots are filled: ownership
+    transfers to the Partner (or, if no Partner, the first
+    Judge) and the Arena proceeds.
+  * Founder leaves AND < 2 other slots are filled: Arena is
+    voided (status='closed') so unbalanced play is impossible.
+
+ * @summary Leave (or close) an Arena that is still in the Registration phase
+ */
+export const getLeaveArenaUrl = (id: number) => {
+  return `/api/challenges/${id}/leave`;
+};
+
+export const leaveArena = async (
+  id: number,
+  options?: RequestInit,
+): Promise<LeaveArenaResponse> => {
+  return customFetch<LeaveArenaResponse>(getLeaveArenaUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getLeaveArenaMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof leaveArena>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof leaveArena>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["leaveArena"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof leaveArena>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return leaveArena(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LeaveArenaMutationResult = NonNullable<
+  Awaited<ReturnType<typeof leaveArena>>
+>;
+
+export type LeaveArenaMutationError = ErrorType<void>;
+
+/**
+ * @summary Leave (or close) an Arena that is still in the Registration phase
+ */
+export const useLeaveArena = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof leaveArena>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof leaveArena>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getLeaveArenaMutationOptions(options));
 };
 
 /**

@@ -2,6 +2,8 @@ import { Router, type IRouter } from "express";
 import { db, challengesTable, sourceLinksTable, usersTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 import { isElite } from "../lib/elite";
+import { requireClaimed } from "../middlewares/requireClaimed";
+import { LeaveArenaResponse } from "@workspace/api-zod";
 import {
   ListChallengesQueryParams,
   ListChallengesResponse,
@@ -237,6 +239,166 @@ router.get("/challenges/:id", async (req, res): Promise<void> => {
       createdAt: row.challenges.createdAt,
     }),
   );
+});
+
+/**
+ * Elastic Lifecycle spec §2-§5 — `leave_arena()` service.
+ *
+ * The caller (Founder, Partner, Judge A, or Judge B) drops their slot
+ * from a challenge that is still in the Registration ("pending") phase.
+ * Locks the row with FOR UPDATE so two concurrent leaves can't race
+ * past the void threshold.
+ *
+ * Outcomes:
+ *   • non-founder leave → slot cleared, Arena keeps recruiting.
+ *   • founder leave with ≥2 other slots filled → ownership transfers
+ *     to the Partner (preferred — Tri-Role keeps Team-A integrity)
+ *     or the first available Judge.
+ *   • founder leave with <2 other slots filled → status='closed'
+ *     so an unfairly-weighted FeudFight can't start (spec §3 "Fairness
+ *     First").
+ *
+ * Once `triRoleCompleteAt` is set the lifecycle clock has already
+ * started; we refuse the leave so a Founder can't bail mid-cook.
+ */
+router.post("/challenges/:id/leave", requireClaimed, async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: "Invalid challenge id" });
+    return;
+  }
+  const userId = req.userId;
+
+  const result = await db.transaction(async (tx) => {
+    const lockRows = await tx.execute<{
+      id: number;
+      founder_id: string | null;
+      partner_id: string | null;
+      judge_id: string | null;
+      judge_b_id: string | null;
+      tri_role_complete_at: Date | null;
+      status: string;
+    }>(sql`
+      SELECT id, founder_id, partner_id, judge_id, judge_b_id, tri_role_complete_at, status
+      FROM challenges
+      WHERE id = ${id}
+      FOR UPDATE
+    `);
+    const c = (lockRows as unknown as {
+      rows: {
+        id: number;
+        founder_id: string | null;
+        partner_id: string | null;
+        judge_id: string | null;
+        judge_b_id: string | null;
+        tri_role_complete_at: Date | null;
+        status: string;
+      }[];
+    }).rows[0];
+    if (!c) return { kind: "notFound" as const };
+
+    // Spec §2: removal is only allowed in the Registration / Dormant
+    // phase. Once the Tri-Role activated the 144h clock, leaving would
+    // either invalidate live submissions (founder/partner) or void
+    // votes already cast (judges).
+    if (c.tri_role_complete_at != null || c.status === "closed") {
+      return { kind: "wrongPhase" as const };
+    }
+
+    let role: "founder" | "partner" | "judge" | "judge_b" | null = null;
+    if (c.founder_id === userId) role = "founder";
+    else if (c.partner_id === userId) role = "partner";
+    else if (c.judge_id === userId) role = "judge";
+    else if (c.judge_b_id === userId) role = "judge_b";
+
+    if (!role) return { kind: "notOnRoster" as const };
+
+    if (role !== "founder") {
+      // Plain slot vacate. Arena keeps recruiting; partnerFilled etc.
+      // flags will flip back to false on the dashboard's next refresh.
+      const update: Partial<{ partnerId: null; judgeId: null; judgeBId: null }> =
+        role === "partner" ? { partnerId: null }
+        : role === "judge" ? { judgeId: null }
+        : { judgeBId: null };
+      await tx.update(challengesTable).set(update).where(eq(challengesTable.id, id));
+
+      const remaining = [
+        c.founder_id,
+        role === "partner" ? null : c.partner_id,
+        role === "judge" ? null : c.judge_id,
+        role === "judge_b" ? null : c.judge_b_id,
+      ].filter(Boolean).length;
+      return { kind: "ok" as const, outcome: "continued" as const, newFounderId: null, remaining };
+    }
+
+    // Founder leaving — count *other* filled slots.
+    const otherFilled = [c.partner_id, c.judge_id, c.judge_b_id].filter(Boolean).length;
+
+    // Spec §2: "If > 2, removal is confirmed and remaining users inherit
+    // the battle. If <= 2, the Arena is flagged Void/Closed". Counting
+    // OTHER participants here, so the threshold is "≥ 2 others remain".
+    if (otherFilled < 2) {
+      await tx.update(challengesTable)
+        .set({ status: "closed", founderId: null })
+        .where(eq(challengesTable.id, id));
+      return {
+        kind: "ok" as const,
+        outcome: "voided" as const,
+        newFounderId: null,
+        remaining: otherFilled,
+      };
+    }
+
+    // Spec §3 — Tri-Role Integrity. Promote the Partner first (keeps
+    // Team-A pairing intact); fall back to a Judge if no Partner. The
+    // promoted user's prior slot is also cleared so we don't end up with
+    // the same person occupying two slots, then we re-tally remaining.
+    const newFounder = c.partner_id ?? c.judge_id ?? c.judge_b_id;
+    const transferUpdate: {
+      founderId: string | null;
+      partnerId?: null;
+      judgeId?: null;
+      judgeBId?: null;
+    } = { founderId: newFounder };
+    if (newFounder === c.partner_id) transferUpdate.partnerId = null;
+    else if (newFounder === c.judge_id) transferUpdate.judgeId = null;
+    else if (newFounder === c.judge_b_id) transferUpdate.judgeBId = null;
+
+    await tx.update(challengesTable).set(transferUpdate).where(eq(challengesTable.id, id));
+
+    // After transfer, the new founder occupies exactly the founder slot.
+    // Remaining filled = new founder + any of the other two judge/partner
+    // slots that weren't the one we just promoted from.
+    const remainingAfterTransfer = otherFilled; // promoted slot moved to founder slot, net same
+    return {
+      kind: "ok" as const,
+      outcome: "transferred" as const,
+      newFounderId: newFounder,
+      remaining: remainingAfterTransfer,
+    };
+  });
+
+  if (result.kind === "notFound") {
+    res.status(404).json({ error: "Challenge not found" });
+    return;
+  }
+  if (result.kind === "wrongPhase") {
+    res.status(400).json({
+      error: "This Arena has already activated — you can only leave during the Registration phase.",
+    });
+    return;
+  }
+  if (result.kind === "notOnRoster") {
+    res.status(400).json({ error: "You are not currently on this Arena's Tri-Role." });
+    return;
+  }
+
+  res.json(LeaveArenaResponse.parse({
+    challengeId: id,
+    outcome: result.outcome,
+    newFounderId: result.newFounderId,
+    remainingFilledSlots: result.remaining,
+  }));
 });
 
 export default router;

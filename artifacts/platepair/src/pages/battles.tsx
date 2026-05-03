@@ -1,14 +1,18 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { useUser } from "@clerk/react";
-import { useGetMe } from "@workspace/api-client-react";
+import { useGetMe, useLeaveArena, ApiError } from "@workspace/api-client-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Crown, ChefHat, Scale, ArrowRight, Sparkles, Lock, Swords, Share2, Trophy,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Crown, ChefHat, Scale, ArrowRight, Sparkles, Lock, Swords, Share2, Trophy, LogOut,
 } from "lucide-react";
 
 type Phase = "pending" | "prep" | "voting" | "outcome" | "closed";
@@ -76,10 +80,56 @@ function inviteRoleLabel(role: InviteRole): string {
   return role === "partner" ? "Competitor" : role === "judge_a" ? "Judge A" : "Judge B";
 }
 
-function BattleRow({ b }: { b: Battle }) {
+function BattleRow({ b, onLeft }: { b: Battle; onLeft: (id: number) => void }) {
   const { toast } = useToast();
   const meta = roleMeta(b.role);
   const Icon = meta.Icon;
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  // Elastic Lifecycle spec §2-§4 — Leave allowed only while the Arena is
+  // in the Registration / Dormant ("pending") phase. Once the Tri-Role
+  // activates the 144h clock, leaving would invalidate live submissions
+  // or already-cast votes, so the button hides itself.
+  const canLeave = b.phase === "pending";
+  const otherFilled =
+    (b.role === "founder" ? 0 : 1) +
+    (b.partnerFilled && b.role !== "partner" ? 1 : 0) +
+    (b.judgeFilled && b.role !== "judge" ? 1 : 0) +
+    (b.judgeBFilled && b.role !== "judge_b" ? 1 : 0);
+  // Founder leaving with < 2 others remaining voids the Arena (spec §2
+  // "Fairness First"). Forewarn so it isn't a surprise.
+  const willVoid = b.role === "founder" && otherFilled < 2;
+  const leaveMut = useLeaveArena({
+    mutation: {
+      onSuccess: (data) => {
+        const outcome = data.outcome;
+        toast({
+          title:
+            outcome === "voided" ? "Arena closed"
+            : outcome === "transferred" ? "Ownership transferred"
+            : "You left the Arena",
+          description:
+            outcome === "voided"
+              ? "Too few participants remained, so the battle was voided."
+              : outcome === "transferred"
+                ? "A remaining participant inherited the Arena and it will continue."
+                : "Your slot is open again. The Arena keeps recruiting.",
+        });
+        setConfirmLeave(false);
+        onLeft(b.id);
+      },
+      onError: (err) => {
+        const data =
+          err instanceof ApiError && err.data && typeof err.data === "object"
+            ? (err.data as { error?: string })
+            : null;
+        toast({
+          title: "Couldn't leave Arena",
+          description: data?.error ?? "Try again in a moment.",
+          variant: "destructive",
+        });
+      },
+    },
+  });
 
   // 2-Judge spec §2: name the missing slot. Founders own partner + judge_a.
   // The Partner (Competitor) owns judge_b. We surface the tile only when the
@@ -202,15 +252,59 @@ function BattleRow({ b }: { b: Battle }) {
               Open arena
             </Button>
           </Link>
+          {canLeave && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 gap-1.5"
+              onClick={() => setConfirmLeave(true)}
+              data-testid={`button-leave-arena-${b.id}`}
+            >
+              <LogOut className="w-3.5 h-3.5" /> Leave Arena
+            </Button>
+          )}
         </div>
       </div>
+      <AlertDialog open={confirmLeave} onOpenChange={setConfirmLeave}>
+        <AlertDialogContent data-testid={`dialog-leave-arena-${b.id}`}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave this Arena?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {willVoid
+                ? "You are the Founder and fewer than 2 other participants are registered. Leaving will close this Arena so play stays fair."
+                : b.role === "founder"
+                  ? "You are leaving as the Founder. A remaining participant will inherit the Arena and it will continue with the current crew."
+                  : "You are leaving this battle. It will continue with the current participants. Are you sure?"}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid={`button-leave-cancel-${b.id}`}>
+              Stay
+            </AlertDialogCancel>
+            <AlertDialogAction
+              data-testid={`button-leave-confirm-${b.id}`}
+              disabled={leaveMut.isPending}
+              onClick={(e) => {
+                // AlertDialogAction auto-closes the dialog on click; we
+                // need to keep it open while the mutation is in-flight
+                // so the user can see the disabled spinner state.
+                e.preventDefault();
+                leaveMut.mutate({ id: b.id });
+              }}
+              className={willVoid ? "bg-destructive hover:bg-destructive/90" : undefined}
+            >
+              {leaveMut.isPending ? "Leaving…" : willVoid ? "Close Arena" : "Leave"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }
 
 function GroupSection({
-  title, eyebrow, items,
-}: { title: string; eyebrow: string; items: Battle[] }) {
+  title, eyebrow, items, onLeft,
+}: { title: string; eyebrow: string; items: Battle[]; onLeft: (id: number) => void }) {
   if (items.length === 0) return null;
   return (
     <section className="space-y-4">
@@ -219,7 +313,7 @@ function GroupSection({
         <h2 className="font-display font-semibold text-2xl tracking-tight">{title}</h2>
       </div>
       <div className="space-y-3">
-        {items.map((b) => <BattleRow key={b.id} b={b} />)}
+        {items.map((b) => <BattleRow key={b.id} b={b} onLeft={onLeft} />)}
       </div>
     </section>
   );
@@ -300,6 +394,13 @@ export default function BattlesPage() {
     );
   }
 
+  // Optimistic local removal after a successful leave so the row vanishes
+  // instantly. The backing /api/me/battles list is also stale-invalidated
+  // by react-query mutation defaults, but this gives an immediate UX win.
+  function handleLeft(id: number) {
+    setBattles((prev) => (prev ? prev.filter((b) => b.id !== id) : prev));
+  }
+
   // Spec §2: prioritize what needs my attention. Pending arenas where I'm
   // founder bubble to the very top (the "Assign Judge / Assign Partner"
   // primary tile is the whole point of the dashboard).
@@ -328,10 +429,10 @@ export default function BattlesPage() {
         </p>
       </header>
 
-      <GroupSection title="Needs your action" eyebrow="Assign now" items={needsAction} />
-      <GroupSection title="Live" eyebrow="In motion" items={live} />
-      <GroupSection title="Recruiting" eyebrow="Awaiting Tri-Role" items={recruiting} />
-      <GroupSection title="Past battles" eyebrow="Closed" items={closed} />
+      <GroupSection title="Needs your action" eyebrow="Assign now" items={needsAction} onLeft={handleLeft} />
+      <GroupSection title="Live" eyebrow="In motion" items={live} onLeft={handleLeft} />
+      <GroupSection title="Recruiting" eyebrow="Awaiting Tri-Role" items={recruiting} onLeft={handleLeft} />
+      <GroupSection title="Past battles" eyebrow="Closed" items={closed} onLeft={handleLeft} />
     </div>
   );
 }

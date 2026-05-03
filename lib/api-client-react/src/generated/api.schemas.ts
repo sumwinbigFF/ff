@@ -324,6 +324,41 @@ export interface AcceptInviteResponse {
   triRoleNowComplete: boolean;
 }
 
+/**
+ * `continued` — your slot was cleared and the Arena keeps recruiting.
+`transferred` — you were Founder; ownership moved to a remaining
+participant and the Arena keeps going.
+`voided` — you were Founder and too few participants remained;
+the Arena was closed.
+
+ */
+export type LeaveArenaResponseOutcome =
+  (typeof LeaveArenaResponseOutcome)[keyof typeof LeaveArenaResponseOutcome];
+
+export const LeaveArenaResponseOutcome = {
+  continued: "continued",
+  transferred: "transferred",
+  voided: "voided",
+} as const;
+
+export interface LeaveArenaResponse {
+  challengeId: number;
+  /** `continued` — your slot was cleared and the Arena keeps recruiting.
+`transferred` — you were Founder; ownership moved to a remaining
+participant and the Arena keeps going.
+`voided` — you were Founder and too few participants remained;
+the Arena was closed.
+ */
+  outcome: LeaveArenaResponseOutcome;
+  /**
+   * User id of the new founder when outcome=transferred. Null otherwise.
+   * @nullable
+   */
+  newFounderId?: string | null;
+  /** How many Tri-Role slots are filled after the leave. */
+  remainingFilledSlots: number;
+}
+
 export type ChallengeDetailPhase =
   (typeof ChallengeDetailPhase)[keyof typeof ChallengeDetailPhase];
 
