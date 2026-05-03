@@ -1,15 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { useUser, SignInButton, SignUpButton } from "@clerk/react";
+import { useUser, useSignIn, useClerk } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Sparkles } from "lucide-react";
+import { Sparkles, Mail, Loader2 } from "lucide-react";
 
-// PDF#6 — Action gate. Submit / Vote / Blurb / Complete-Vibe-Plan all
-// route through this provider. Guests get a sign-in dialog before the
-// mutation fires; signed-in users hit the original action immediately.
+// PDF#6 — Action gate. Submit / Vote / Blurb / Complete-Vibe-Plan / Bagel /
+// Eclair / Survey / Source-link / Offer / Invite all route through this
+// provider. Guests get a bottom-sheet style dialog with two clear options
+// — Continue with Google (one-tap OAuth) or Continue with Email (Clerk's
+// hosted form). Signed-in users hit the original action immediately.
 // On first sign-in we POST /api/users/claim so the Clerk identity is
 // stamped onto the existing ff_uid row (no progress lost).
 
@@ -32,24 +34,20 @@ async function claimAccount(): Promise<{ linkedUserId?: string; alreadyClaimed?:
     if (!r.ok) return {};
     return (await r.json()) as { linkedUserId?: string; alreadyClaimed?: boolean };
   } catch {
-    /* claim is best-effort; sessionMiddleware also self-heals via clerk_user_id lookup */
     return {};
   }
 }
 
 export function ClaimGateProvider({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn } = useUser();
+  const { signIn } = useSignIn();
+  const { openSignIn } = useClerk();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [claimed, setClaimed] = useState(false);
+  const [oauthBusy, setOauthBusy] = useState(false);
   const pendingRef = useRef<(() => void) | null>(null);
 
-  // PDF#6 — Whenever Clerk reports a signed-in session and we have not yet
-  // claimed in this browser session, POST /api/users/claim. This handles
-  // BOTH the first-sign-in transition (from the dialog) AND the user who
-  // arrives at the app already signed in from a previous visit. The claim
-  // route is idempotent on the server, and sessionMiddleware self-heals
-  // ff_uid → clerk_user_id mappings even before this ever fires.
   useEffect(() => {
     if (!isLoaded || !isSignedIn || claimed) return;
     setClaimed(true);
@@ -66,8 +64,6 @@ export function ClaimGateProvider({ children }: { children: ReactNode }) {
     (action) => {
       if (!isLoaded) return;
       if (isSignedIn) {
-        // Wait for claim to land before running privileged actions, so
-        // server-side reads see the canonical (linked) ff_uid row.
         if (!claimed) {
           pendingRef.current = action;
           return;
@@ -81,6 +77,28 @@ export function ClaimGateProvider({ children }: { children: ReactNode }) {
     [isLoaded, isSignedIn, claimed],
   );
 
+  async function continueWithGoogle() {
+    if (!signIn) return;
+    setOauthBusy(true);
+    try {
+      await signIn.sso({
+        strategy: "oauth_google",
+        redirectUrl: `${basePath || ""}/sso-callback`,
+        redirectCallbackUrl: window.location.href,
+      });
+    } catch {
+      setOauthBusy(false);
+    }
+  }
+
+  function continueWithEmail() {
+    setOpen(false);
+    openSignIn({
+      forceRedirectUrl: window.location.href,
+      signUpForceRedirectUrl: window.location.href,
+    });
+  }
+
   return (
     <ClaimGateContext.Provider value={require}>
       {children}
@@ -91,30 +109,50 @@ export function ClaimGateProvider({ children }: { children: ReactNode }) {
           if (!o) pendingRef.current = null;
         }}
       >
-        <DialogContent className="max-w-md" data-testid="claim-gate-dialog">
+        <DialogContent
+          className="max-w-md sm:rounded-2xl rounded-t-2xl rounded-b-none sm:rounded-b-2xl fixed bottom-0 left-0 right-0 sm:relative sm:bottom-auto sm:left-auto sm:right-auto sm:mx-auto translate-x-0 sm:translate-x-[-50%] sm:translate-y-[-50%] sm:top-1/2 sm:left-1/2"
+          data-testid="claim-gate-dialog"
+        >
           <DialogHeader>
             <DialogTitle className="font-display text-xl flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-primary" />
               Lock in your progress
             </DialogTitle>
             <DialogDescription>
-              Create a free FineFeud account (or sign in) to keep your points,
-              badges, and arenas across devices. We'll pick up right where you
-              left off.
+              Keep your points, badges, and arenas across devices. We'll pick
+              up exactly where you left off.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="flex flex-col sm:flex-row gap-2 sm:justify-end">
-            <SignInButton mode="modal">
-              <Button variant="outline" className="rounded-xl" data-testid="claim-gate-sign-in">
-                Sign in
-              </Button>
-            </SignInButton>
-            <SignUpButton mode="modal">
-              <Button className="rounded-xl font-semibold" data-testid="claim-gate-sign-up">
-                Create account
-              </Button>
-            </SignUpButton>
-          </DialogFooter>
+          <div className="flex flex-col gap-2 pt-2">
+            <Button
+              variant="outline"
+              className="rounded-xl h-11 justify-center gap-2"
+              onClick={continueWithGoogle}
+              disabled={oauthBusy || !signIn}
+              data-testid="claim-gate-google"
+            >
+              {oauthBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : (
+                <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">
+                  <path fill="#4285F4" d="M22.5 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.22-4.74 3.22-8.32z"/>
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.99.66-2.25 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/>
+                  <path fill="#FBBC05" d="M5.84 14.1c-.22-.66-.34-1.36-.34-2.1s.12-1.44.34-2.1V7.06H2.18A11 11 0 0 0 1 12c0 1.78.43 3.46 1.18 4.94l3.66-2.84z"/>
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1A11 11 0 0 0 2.18 7.06l3.66 2.84C6.71 7.31 9.14 5.38 12 5.38z"/>
+                </svg>
+              )}
+              Continue with Google
+            </Button>
+            <Button
+              className="rounded-xl h-11 justify-center gap-2 font-semibold"
+              onClick={continueWithEmail}
+              data-testid="claim-gate-email"
+            >
+              <Mail className="w-4 h-4" />
+              Continue with Email
+            </Button>
+            <p className="text-[11px] text-muted-foreground text-center mt-1">
+              Free forever. No spam. Your guest progress stays attached.
+            </p>
+          </div>
         </DialogContent>
       </Dialog>
     </ClaimGateContext.Provider>

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import { useClaimGate } from "@/components/claim-gate";
 import { ExternalLink, Trash2, Sparkles, Plus, Lock, Tag } from "lucide-react";
 
 // PDF#3 §4 — "Offer Slab" CMS. Renders the public list of offers for a
@@ -27,6 +28,7 @@ export function OfferSlab({
 }) {
   const { toast } = useToast();
   const qc = useQueryClient();
+  const requireClaim = useClaimGate();
   const { data: offers = [], isLoading } = useListOffers(architectUserId);
   const createMut = useCreateOffer({
     mutation: {
@@ -58,29 +60,31 @@ export function OfferSlab({
     setKind("digital");
   }
 
-  async function submit(e: React.FormEvent) {
+  function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim() || !actionUrl.trim()) {
       toast({ title: "Add a title and a link", variant: "destructive" });
       return;
     }
-    try {
-      await createMut.mutateAsync({
-        data: {
-          title: title.trim(),
-          description: description.trim() || undefined,
-          priceLabel: priceLabel.trim() || undefined,
-          actionUrl: actionUrl.trim(),
-          kind,
-        },
-      });
-      reset();
-      setOpen(false);
-      toast({ title: "Offer added", description: "It's live on every Arena you've founded." });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Could not add offer";
-      toast({ title: "Couldn't add offer", description: msg, variant: "destructive" });
-    }
+    requireClaim(async () => {
+      try {
+        await createMut.mutateAsync({
+          data: {
+            title: title.trim(),
+            description: description.trim() || undefined,
+            priceLabel: priceLabel.trim() || undefined,
+            actionUrl: actionUrl.trim(),
+            kind,
+          },
+        });
+        reset();
+        setOpen(false);
+        toast({ title: "Offer added", description: "It's live on every Arena you've founded." });
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "Could not add offer";
+        toast({ title: "Couldn't add offer", description: msg, variant: "destructive" });
+      }
+    });
   }
 
   if (isLoading) {

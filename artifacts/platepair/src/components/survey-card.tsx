@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { ClipboardCheck, Sparkles, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useClaimGate } from "@/components/claim-gate";
 
 // PDF#2 spec §2 + §5: post-Arena survey + +50 Architect bonus. Only rendered
 // for Tri-Role participants (founder/partner/judge) once the Arena reaches
@@ -18,6 +19,7 @@ import { cn } from "@/lib/utils";
 export function SurveyCard({ challengeId }: { challengeId: number }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const requireClaim = useClaimGate();
   const { data: state } = useGetArenaSurvey(challengeId);
   const [q1, setQ1] = useState("");
   const [rating, setRating] = useState<number | null>(null);
@@ -106,14 +108,16 @@ export function SurveyCard({ challengeId }: { challengeId: number }) {
             });
             return;
           }
-          submit.mutate({
-            id: challengeId,
-            data: {
-              q1: q1.trim() || undefined,
-              q2: String(rating),
-              q3: q3.trim() || undefined,
-            },
-          });
+          requireClaim(() =>
+            submit.mutate({
+              id: challengeId,
+              data: {
+                q1: q1.trim() || undefined,
+                q2: String(rating),
+                q3: q3.trim() || undefined,
+              },
+            }),
+          );
         }}
       >
         <div className="space-y-1.5">

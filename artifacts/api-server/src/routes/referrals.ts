@@ -34,7 +34,7 @@ router.get("/referrals/me", async (req, res): Promise<void> => {
   const [me] = await db
     .select({
       referralCount: usersTable.referralCount,
-      proUntil: usersTable.proUntil,
+      proUntil: usersTable.proUntil, eliteUntil: usersTable.eliteUntil,
       proCreditsCents: usersTable.proCreditsCents,
       masterArchitect: usersTable.masterArchitect,
     })

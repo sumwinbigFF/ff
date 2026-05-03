@@ -19,6 +19,10 @@ export const usersTable = pgTable("users", {
   //                  by the same tx that inserts a referral row, so reads
   //                  never have to rejoin the referrals table).
   proUntil: timestamp("pro_until", { withTimezone: true }),
+  // PDF#6 — Eclair pack grants time-bound full Elite (vote weight 5,
+  // full leaderboard). Distinct from proUntil (Vibe+/Bagel surface) so
+  // the two packs can co-exist with different expirations.
+  eliteUntil: timestamp("elite_until", { withTimezone: true }),
   proCreditsCents: integer("pro_credits_cents").notNull().default(0),
   masterArchitect: boolean("master_architect").notNull().default(false),
   referralCount: integer("referral_count").notNull().default(0),

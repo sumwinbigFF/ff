@@ -247,7 +247,7 @@ router.post("/blurbs/:id/vote", async (req, res): Promise<void> => {
   }
 
   const [voter] = await db
-    .select({ proArchitect: usersTable.proArchitect, proUntil: usersTable.proUntil })
+    .select({ proArchitect: usersTable.proArchitect, proUntil: usersTable.proUntil, eliteUntil: usersTable.eliteUntil })
     .from(usersTable)
     .where(eq(usersTable.id, req.userId))
     .limit(1);

@@ -10,6 +10,7 @@ import {
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { useClaimGate } from "@/components/claim-gate";
 import { Lock, ChefHat } from "lucide-react";
 
 /**
@@ -33,6 +34,7 @@ export default function InviteAccept() {
   })();
   const firedRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const requireClaim = useClaimGate();
 
   const accept = useAcceptInvite({
     mutation: {
@@ -72,7 +74,7 @@ export default function InviteAccept() {
   useEffect(() => {
     if (!token || firedRef.current) return;
     firedRef.current = true;
-    accept.mutate({ token, data: { role: requestedRole } });
+    requireClaim(() => accept.mutate({ token, data: { role: requestedRole } }));
     // Intentionally only run when token changes; the mutation closure is stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);

@@ -21,6 +21,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { useClaimGate } from "@/components/claim-gate";
 import {
   Send, Plus, ChefHat, Link as LinkIcon, Music2, Instagram, Youtube, Facebook, Globe,
   ArrowRight, Users, ClipboardPaste, UtensilsCrossed, Vote, Trophy, Sparkles, Heart, Lock,
@@ -209,6 +210,7 @@ export default function Home() {
     }
   }, []);
 
+  const requireClaim = useClaimGate();
   const createLink = useCreateSourceLink({
     mutation: {
       onSuccess: (resp) => {
@@ -241,14 +243,16 @@ export default function Home() {
       toast({ title: "Invalid link", description: "Paste a full URL starting with https://", variant: "destructive" });
       return;
     }
-    createLink.mutate({
-      data: {
-        url: trimmed,
-        title: title.trim() || undefined,
-        visibility: isPrivate ? "private" : "public",
-        category,
-      },
-    });
+    requireClaim(() =>
+      createLink.mutate({
+        data: {
+          url: trimmed,
+          title: title.trim() || undefined,
+          visibility: isPrivate ? "private" : "public",
+          category,
+        },
+      }),
+    );
   }
 
   const featured = active?.[0];

@@ -97,7 +97,7 @@ router.post("/source-links", async (req, res): Promise<void> => {
     const [me] = await db
       .select({
         proArchitect: usersTable.proArchitect,
-        proUntil: usersTable.proUntil,
+        proUntil: usersTable.proUntil, eliteUntil: usersTable.eliteUntil,
       })
       .from(usersTable)
       .where(eq(usersTable.id, req.userId))

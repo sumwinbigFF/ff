@@ -95,26 +95,50 @@ export async function stripeWebhookHandler(req: Request, res: express.Response):
     const ffUid = session.metadata?.ff_uid;
     const pack = session.metadata?.pack as Pack | undefined;
     if (ffUid && (pack === "bagel" || pack === "eclair")) {
-      // Idempotency — Stripe retries webhook deliveries; we MUST NOT
-      // credit twice. processed_stripe_events has event.id as PK, so
-      // INSERT ON CONFLICT DO NOTHING returns 0 rows for duplicates.
-      const inserted = await db.execute(
-        sql`INSERT INTO processed_stripe_events (event_id) VALUES (${event.id}) ON CONFLICT DO NOTHING RETURNING event_id`,
-      );
-      const isFirstDelivery = (inserted.rowCount ?? 0) > 0;
-      if (isFirstDelivery) {
-        const days = 30;
-        // Both packs extend proUntil by 30d; Eclair also flips proArchitect=true.
-        await db
-          .update(usersTable)
-          .set({
-            proUntil: sql`GREATEST(COALESCE(${usersTable.proUntil}, NOW()), NOW()) + INTERVAL '${sql.raw(String(days))} days'`,
-            proArchitect: pack === "eclair" ? true : usersTable.proArchitect,
-          })
-          .where(eq(usersTable.id, ffUid));
-        logger.info({ ffUid, pack, eventId: event.id }, "stripe pack credited");
-      } else {
-        logger.info({ eventId: event.id }, "stripe webhook duplicate ignored");
+      // Atomic idempotency — wrap the dedupe insert AND the entitlement
+      // update in one transaction so we only mark an event "processed"
+      // after the user row is updated. If the update throws, the tx
+      // rolls back and Stripe's retry will succeed.
+      try {
+        const credited = await db.transaction(async (tx) => {
+          const inserted = await tx.execute(
+            sql`INSERT INTO processed_stripe_events (event_id) VALUES (${event.id}) ON CONFLICT DO NOTHING RETURNING event_id`,
+          );
+          const isFirstDelivery = (inserted.rowCount ?? 0) > 0;
+          if (!isFirstDelivery) return false;
+
+          const days = 30;
+          if (pack === "bagel") {
+            // Bagel — +30 days of Vibe+ (proUntil); does NOT confer full Elite.
+            await tx
+              .update(usersTable)
+              .set({
+                proUntil: sql`GREATEST(COALESCE(${usersTable.proUntil}, NOW()), NOW()) + INTERVAL '${sql.raw(String(days))} days'`,
+              })
+              .where(eq(usersTable.id, ffUid));
+          } else {
+            // Eclair — +30 days of full Elite (eliteUntil) AND +30d Vibe+.
+            // We do NOT touch proArchitect — that's the permanent legacy
+            // referral flag and would defeat the time-bound expiration.
+            await tx
+              .update(usersTable)
+              .set({
+                eliteUntil: sql`GREATEST(COALESCE(${usersTable.eliteUntil}, NOW()), NOW()) + INTERVAL '${sql.raw(String(days))} days'`,
+                proUntil: sql`GREATEST(COALESCE(${usersTable.proUntil}, NOW()), NOW()) + INTERVAL '${sql.raw(String(days))} days'`,
+              })
+              .where(eq(usersTable.id, ffUid));
+          }
+          return true;
+        });
+        if (credited) {
+          logger.info({ ffUid, pack, eventId: event.id }, "stripe pack credited");
+        } else {
+          logger.info({ eventId: event.id }, "stripe webhook duplicate ignored");
+        }
+      } catch (err) {
+        logger.error({ err, eventId: event.id }, "stripe webhook tx failed — Stripe will retry");
+        res.status(500).send("retry me");
+        return;
       }
     }
   }
