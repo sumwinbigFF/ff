@@ -92,15 +92,16 @@ export async function sessionMiddleware(
     }).onConflictDoNothing();
   }
 
-  // PDF#6 — If the request carries a Clerk session AND that Clerk identity
-  // is already linked to a different ff_uid row, prefer the canonical
-  // (claimed) row and re-issue the cookie. This makes the claim flow
-  // self-healing and prevents two anonymous identities from ever forking.
+  // Pivot the cookie onto the canonical row whenever the request carries
+  // a Clerk session. Two cases:
+  //   (a) Clerk user already has a linked row → use it.
+  //   (b) Cookie row is claimed by a DIFFERENT Clerk user → rotate to a
+  //       fresh anonymous row so the new Clerk identity can claim cleanly.
   let clerkUserId: string | null = null;
   try {
     clerkUserId = getAuth(req)?.userId ?? null;
   } catch {
-    /* getAuth throws when clerkMiddleware hasn't decorated this request — ignore */
+    /* clerkMiddleware not present on this path */
   }
   if (clerkUserId) {
     const [linked] = await db
@@ -117,6 +118,27 @@ export async function sessionMiddleware(
         secure: process.env.NODE_ENV === "production",
         path: "/",
       });
+    } else if (!linked) {
+      const [current] = await db
+        .select({ clerkUserId: usersTable.clerkUserId })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .limit(1);
+      if (current?.clerkUserId && current.clerkUserId !== clerkUserId) {
+        const fresh = randomUUID();
+        await db.insert(usersTable).values({
+          id: fresh,
+          displayName: generateDisplayName(),
+        }).onConflictDoNothing();
+        userId = fresh;
+        res.cookie(COOKIE_NAME, sign(userId), {
+          maxAge: COOKIE_MAX_AGE,
+          httpOnly: true,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+        });
+      }
     }
   }
 
