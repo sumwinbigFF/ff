@@ -1,0 +1,897 @@
+# PairPlate / FineFeud Replit Build Brief
+
+## Objective
+
+Build a mobile-first, content-first social app where users discover food content immediately, interact with battles and recipes with low friction, and share individual posts because the content itself is useful, entertaining, or identity-driven. The strongest pattern to emulate is the personalized feed model used by short-form content apps, where the first screen is a recommendation feed based on user interests and engagement rather than a friend graph. [support.tiktok](https://support.tiktok.com/en/getting-started/for-you)
+
+The product should not feel like Facebook with food posts added on top. It should feel like a discovery engine for food battles, plated dishes, recipes, rankings, challenges, and creator-led food clips, with simple actions such as vote, save, comment, share, and challenge. [support.tiktok](https://support.tiktok.com/en/getting-started/for-you)
+
+## Product thesis
+
+Users do not open this app primarily to manage a network. They open it to find content worth watching, judging, saving, making, or sharing. This follows the same discovery pattern described in TikTok's For You feed, where content is personalized from interests and engagement signals and shown immediately on app open. [support.tiktok](https://support.tiktok.com/en/getting-started/for-you)
+
+The app should therefore optimize for three loops:
+
+1. Discovery loop: user opens the app and sees relevant content within 1 to 3 seconds.
+2. Interaction loop: user can vote, save, share, or comment without leaving the feed.
+3. Creation loop: user can upload a plate, recipe, or battle in under 60 seconds.
+
+## Core user jobs
+
+A chef-minded product manager would define the app around user jobs rather than generic social features. The key jobs are:
+
+- Find food inspiration quickly.
+- Compare two dishes or creators and vote.
+- Save recipes, plating ideas, or restaurant inspiration.
+- Share a post externally because it solves a need, sparks emotion, or supports identity.
+- Post a dish or challenge entry and get judged by the community.
+- Build reputation through wins, saves, shares, and challenge performance.
+
+This keeps the product useful. The app is not just a feed; it is a content utility for discovery, comparison, and action. [support.tiktok](https://support.tiktok.com/en/getting-started/for-you)
+
+## Product positioning
+
+### What PairPlate is
+
+- A food discovery and battle platform.
+- A short-form content feed with structured actions.
+- A social utility for deciding what to cook, save, vote on, or share.
+- A creator and community platform for food competitions.
+
+### What PairPlate is not
+
+- Not a Facebook clone with profile-first architecture.
+- Not a recipe database only.
+- Not a restaurant review app first.
+- Not a follower graph product where social connections are the primary driver.
+
+## Experience principles
+
+1. Content first, chrome second. The content should dominate the viewport.
+2. Feed first, profile second. Discovery matters more than social graph browsing.
+3. Every post must support a clear primary action: vote, save, share, cook, or challenge.
+4. The UI should reduce friction, not explain itself through clutter.
+5. Every content type must answer: why would a user share this?
+6. Every screen must help users either discover, decide, or contribute.
+
+## Best-in-class patterns to mimic
+
+### TikTok-style feed pattern
+
+TikTok states that the For You feed is personalized based on interests and engagement and is the first feed users see when opening the app. [support.tiktok](https://support.tiktok.com/en/getting-started/for-you) This is the most important layout principle for PairPlate.
+
+**Apply this by making the default home screen:**
+- a vertical personalized feed,
+- one primary content item visible at a time on mobile,
+- swipe up/down navigation,
+- light overlay UI,
+- persistent actions on the content card.
+
+### Instagram Reels-style immersion
+
+Short-form UX critiques consistently highlight the value of full-screen video, minimal interruption, and visible action controls around the content area. [uxdesign](https://uxdesign.cc/5-features-that-would-make-tiktok-better-423b2d6afc16)
+
+**Apply this by using:**
+- strong media-first presentation,
+- right-side action rail,
+- creator and metadata near bottom,
+- visible progress state for longer content,
+- minimal nonessential top navigation.
+
+### Interest-led exploration
+
+Product explorations around feed personalization argue for more user control over discovery modes beyond a pure algorithmic loop. [chenchenlu](https://www.chenchenlu.me/project/tiktok)
+
+**Apply this by adding:**
+- topic chips,
+- cuisine filters,
+- challenge types,
+- dietary goals,
+- local trend clusters,
+- recent interaction tuning.
+
+## MVP definition
+
+The Replit build should focus on a sharp MVP instead of trying to ship a complete social network.
+
+### Must-have MVP modules
+
+1. Authentication
+2. User onboarding and taste preference setup
+3. Personalized home feed
+4. Explore feed with categories and filters
+5. Post creation flow
+6. Battle creation flow
+7. Voting interaction
+8. Save / bookmark system
+9. Share action
+10. Comments
+11. Profile with stats and posted content
+12. Basic admin or moderation controls
+
+### Nice-to-have after MVP
+
+- Following graph
+- DMs
+- Notifications center
+- Advanced creator analytics
+- Restaurant integrations
+- In-app editing suite
+- Duets or remix-style responses
+- Referral system
+
+## User personas
+
+### 1. Scroll-first viewer
+
+This user wants entertainment and inspiration. They may not post often, but they will watch, vote, save, and share.
+
+### 2. Practical home cook
+
+This user wants useful recipes, meal ideas, budget meals, protein meals, air fryer meals, and plating inspiration. They need content relevance and saveability.
+
+### 3. Food creator / chef
+
+This user wants to showcase skill, win battles, build visibility, and attract engagement. They need fair ranking, content performance stats, and challenge mechanics.
+
+### 4. Competitive foodie
+
+This user wants rankings, bracket-style comparisons, blind votes, hot takes, and challenge outcomes.
+
+## App information architecture
+
+The app should use a simple 5-tab mobile navigation.
+
+| Tab | Purpose | Core interaction |
+|---|---|---|
+| For You | Personalized recommendation feed | Swipe, vote, save, share |
+| Explore | Search and category-based discovery | Browse topics and trends |
+| Create | Upload post or battle | Capture, upload, annotate |
+| Activity | Alerts, comments, challenge updates | Return engagement |
+| Profile | Identity, saved posts, stats, wins | Manage account and content |
+
+This keeps the app understandable while preserving content-first behavior. [support.tiktok](https://support.tiktok.com/en/getting-started/for-you)
+
+## Home feed specification
+
+### Goal
+
+The home feed should produce immediate relevance. Users should land directly on content, not a dashboard.
+
+### Feed card types
+
+The feed should support multiple structured content types:
+
+1. **Battle post**: Dish A vs Dish B, vote now.
+2. **Single dish showcase**: Hero image or short video of one plate.
+3. **Recipe clip**: Quick instructional content.
+4. **Ranked roundup**: Top burgers, best ramen, etc.
+5. **Challenge entry**: Submission to a theme or competition.
+6. **Local spotlight**: City-specific restaurant or creator content.
+
+### Feed card layout
+
+Each card should include:
+
+- Full-width visual or near full-screen media.
+- Creator handle and avatar.
+- Post title or short hook.
+- Tag set: cuisine, difficulty, category, city, dietary label, challenge label.
+- Primary CTA depending on post type.
+- Right-side rail: like, comment, save, share.
+- Optional bottom CTA such as `Vote A`, `Save Recipe`, or `Join Challenge`.
+
+### Primary actions by content type
+
+| Content type | Primary action | Secondary actions |
+|---|---|---|
+| Battle | Vote | Comment, share, save |
+| Recipe clip | Save recipe | Share, comment |
+| Single dish | Share or save | Comment, follow creator |
+| Challenge entry | Vote or react | Share, comment |
+| Ranked roundup | Save list | Share, comment |
+
+### Interaction rule
+
+Every card must have one dominant action. Do not make like, vote, save, and share equally loud. The primary action changes by content type.
+
+## Explore screen specification
+
+Explore should be intent-based, not just a duplicate feed.
+
+### Explore modules
+
+- Search bar
+- Trending topics
+- Cuisine chips
+- Challenge collections
+- Local content clusters
+- Popular creators
+- Save-worthy recipe shelves
+- Battle leaderboard shelves
+
+### Suggested chips
+
+- High protein
+- Cheap meals
+- Date night
+- Air fryer
+- BBQ
+- Desserts
+- Toronto
+- Meal prep
+- 1v1 battle
+- Fine dining
+- Street food
+
+### Explore UX logic
+
+Users should be able to move from broad discovery to narrow utility quickly:
+
+1. Tap Explore.
+2. See trending and personalized topics.
+3. Tap a chip like `High protein`.
+4. Switch between `Videos`, `Battles`, `Recipes`, and `Creators`.
+5. Save or share relevant content.
+
+## Create flow specification
+
+Creation should feel simple, fast, and structured.
+
+### Entry choices
+
+When the user taps Create, show:
+
+- Post a dish
+- Post a recipe clip
+- Start a battle
+- Join a challenge
+- Create a ranked list
+
+### Create dish flow
+
+1. Upload image or video.
+2. Add title.
+3. Add short caption.
+4. Add tags: cuisine, mood, dietary type, city.
+5. Choose optional CTA: `Save this`, `Rate this`, `Try this`, `Share this`.
+6. Publish.
+
+### Create battle flow
+
+1. Select battle type: dish vs dish, creator vs creator, homemade vs restaurant, blind vote.
+2. Upload or choose two sides.
+3. Add battle title.
+4. Add rules or framing prompt.
+5. Set tags and category.
+6. Set voting duration.
+7. Publish.
+
+### Join challenge flow
+
+1. Select challenge.
+2. Upload entry.
+3. Add title and context.
+4. Confirm rules.
+5. Publish.
+
+## Onboarding specification
+
+Onboarding should teach the algorithm fast.
+
+### Step 1: Account basics
+
+- Email or social sign-in
+- Username
+- Profile photo optional
+
+### Step 2: Taste graph
+
+Ask for preferences with tappable chips:
+
+- Favorite cuisines
+- Dietary preferences
+- Cooking skill level
+- City or local area
+- Interests such as recipes, restaurant finds, battles, plating, meal prep
+
+### Step 3: Interaction seed
+
+Show 8 to 12 starter cards and ask the user to:
+
+- Like a few
+- Save a few
+- Vote on a few battles
+- Skip any irrelevant ones
+
+This gives the feed an initial signal set, matching the principle that short-form feeds improve through engagement inputs. [support.tiktok](https://support.tiktok.com/en/getting-started/for-you)
+
+## Ranking and feed logic
+
+The first algorithm should be simple and explainable.
+
+### Candidate feed score
+
+Each content item can be scored with a weighted model such as:
+
+- Interest match score
+- Watch time score
+- Completion score
+- Save rate
+- Share rate
+- Vote rate
+- Comment quality or velocity
+- Recency
+- Diversity penalty to avoid repetition
+- Local relevance bonus
+
+### Example pseudocode
+
+```text
+feed_score =
+  (interest_match * 0.30) +
+  (watch_time * 0.15) +
+  (completion_rate * 0.10) +
+  (save_rate * 0.15) +
+  (share_rate * 0.10) +
+  (vote_rate * 0.10) +
+  (recency * 0.05) +
+  (local_bonus * 0.03) -
+  (repetition_penalty * 0.08)
+```
+
+The initial MVP does not need advanced machine learning. A weighted ranking model is enough to start.
+
+### Hard rules
+
+- Never show too many identical post types in a row.
+- Mix creators to avoid feed fatigue.
+- Ensure at least some content from new creators.
+- Prioritize posts with strong saves and shares, not just likes.
+- Down-rank low completion and high skip content.
+
+## Chef product-manager differentiation
+
+A chef-minded PM would not treat all food content the same. The app should structure food content in a way that is actually useful.
+
+### Food-specific metadata
+
+Every post should optionally support:
+
+- Cuisine type
+- Dish name
+- Meal type
+- Dietary category
+- Difficulty
+- Prep time
+- Occasion
+- Price tier
+- Location
+- Equipment used
+- Protein/carb/comfort/healthy intent
+
+This allows food discovery to be practical, not just aesthetic.
+
+### Useful food actions
+
+Depending on content type, allow:
+
+- Save recipe
+- Add to cook later
+- Vote winner
+- Want to try
+- Share to friend
+- Find similar
+- Challenge this dish
+- View ingredients
+
+### Why this matters
+
+Food discovery has stronger utility than generic entertainment when metadata is structured. A chef PM would insist that users can act on content, not just watch it.
+
+## Battle system design
+
+Battles are the strongest differentiator and should be treated as a core primitive, not a gimmick.
+
+### Battle types
+
+- Dish vs dish
+- Creator vs creator
+- Homemade vs restaurant
+- Cheap vs premium
+- Healthy vs indulgent
+- Blind plating showdown
+- City vs city
+- Challenge bracket
+
+### Battle UI
+
+The battle screen should show:
+
+- Two clear sides
+- Swipe or tap vote interaction
+- Visible live percentages after vote or hidden until vote depending on mode
+- Countdown timer
+- Share CTA
+- Comments and hot takes
+- Creator attribution
+
+### Post-battle outcomes
+
+- Winner badge
+- Creator stats increment
+- Challenge leaderboard updates
+- Shareable result card
+
+## Save and share mechanics
+
+The product should explicitly treat saves and shares as major value signals.
+
+### Save system
+
+Allow users to save into lightweight collections:
+
+- Cook later
+- Battle ideas
+- Restaurants to try
+- Plating inspo
+- Protein meals
+- Desserts
+
+### Share system
+
+Support:
+
+- Native mobile share sheet
+- Copy link
+- Share battle result card
+- Share recipe card image
+- Share creator profile snippet
+
+The key insight is that users often share the content object, not the app identity. That is why every post should have a clean, portable share object. [assets.nextleap](https://assets.nextleap.app/submissions/CaseStudy-BoostingContentSharesonShareChatbyAkshhatJaiinMedium-b34fa152-130a-497f-900e-a53dbe53ce30.pdf)
+
+## Comment system
+
+Comments should support community and judgment, not just chatter.
+
+### Comment use cases
+
+- Explain your vote
+- Give cooking advice
+- Tag a friend
+- Debate the matchup
+- Ask for recipe details
+
+### Moderation basics
+
+- Report comment
+- Block user
+- Hide flagged comment
+- Basic profanity screening
+
+## Profile system
+
+Profiles should show identity through performance and taste.
+
+### Profile sections
+
+- Avatar and bio
+- Wins
+- Votes received
+- Save count
+- Share count
+- Challenge entries
+- Posted content
+- Saved collections
+- Achievement badges
+
+### Suggested profile metrics
+
+| Metric | Meaning |
+|---|---|
+| Battle wins | Competitive credibility |
+| Saves earned | Utility of content |
+| Shares earned | Viral / practical value |
+| Avg completion | Watchability |
+| Challenge rank | Community reputation |
+
+## Activity screen
+
+Activity should focus on return-worthy events:
+
+- Someone voted on your battle
+- Your battle ended
+- Your recipe was saved
+- Someone challenged your dish
+- Comment replies
+- Challenge deadline reminders
+
+## Search system
+
+Search should cover:
+
+- Creators
+- Dishes
+- Cuisines
+- Tags
+- Challenges
+- Cities
+- Restaurants
+
+Search results should provide tabs such as `Top`, `Videos`, `Battles`, `Recipes`, `People`, and `Places`.
+
+## Admin and moderation
+
+The MVP needs lightweight moderation from day one.
+
+### Admin functions
+
+- Remove post
+- Remove comment
+- Ban user
+- Review reports
+- Feature a challenge
+- Curate Explore shelves
+
+### Safety checks
+
+- No duplicate spam posts
+- Rate limit excessive posting
+- Hide NSFW or inappropriate food content manually or via flag queue
+
+## Recommended technical stack for Replit
+
+The build should be optimized for speed, maintainability, and Replit compatibility.
+
+### Recommended stack
+
+- **Frontend:** Next.js with TypeScript
+- **UI:** Tailwind CSS + shadcn/ui or a clean component layer
+- **Backend:** Next.js server actions or API routes
+- **Database:** PostgreSQL with Prisma
+- **Auth:** Clerk, NextAuth, or Supabase Auth
+- **Storage:** Cloudinary or Supabase Storage for media
+- **Realtime / activity:** Pusher, Supabase Realtime, or polling for MVP
+- **Analytics:** PostHog or simple custom events
+
+### Why this stack
+
+- Fast to scaffold in Replit
+- Good TypeScript ergonomics
+- Easy to separate product logic from UI
+- Flexible enough to evolve into mobile wrappers later
+
+## Data model
+
+A practical MVP schema should include the following entities.
+
+### Users
+
+```text
+User
+- id
+- username
+- email
+- avatar_url
+- bio
+- city
+- skill_level
+- created_at
+```
+
+### User preferences
+
+```text
+UserPreference
+- id
+- user_id
+- cuisine_tags[]
+- dietary_tags[]
+- interest_tags[]
+- local_tags[]
+```
+
+### Posts
+
+```text
+Post
+- id
+- creator_id
+- type (dish, recipe, battle, challenge_entry, roundup)
+- title
+- caption
+- media_url
+- thumbnail_url
+- city
+- cuisine_tag
+- dietary_tag
+- difficulty
+- prep_time
+- created_at
+- status
+```
+
+### Battles
+
+```text
+Battle
+- id
+- post_id
+- side_a_label
+- side_b_label
+- side_a_media_url
+- side_b_media_url
+- battle_type
+- voting_ends_at
+- reveal_mode
+- winner_side
+```
+
+### Votes
+
+```text
+Vote
+- id
+- battle_id
+- user_id
+- selected_side
+- created_at
+```
+
+### Saves
+
+```text
+Save
+- id
+- user_id
+- post_id
+- collection_name
+- created_at
+```
+
+### Shares
+
+```text
+ShareEvent
+- id
+- user_id
+- post_id
+- channel
+- created_at
+```
+
+### Comments
+
+```text
+Comment
+- id
+- post_id
+- user_id
+- body
+- parent_id
+- created_at
+- status
+```
+
+### Challenges
+
+```text
+Challenge
+- id
+- title
+- description
+- rules
+- starts_at
+- ends_at
+- status
+```
+
+### Feed events
+
+```text
+FeedEvent
+- id
+- user_id
+- post_id
+- event_type (view, complete, like, save, share, vote, skip)
+- watch_seconds
+- created_at
+```
+
+## Replit implementation prompt structure
+
+Use this exact build philosophy when prompting Replit:
+
+### Core instruction
+
+```text
+Build a mobile-first web app called PairPlate (or FineFeud), a content-first food social platform inspired by the discovery logic of TikTok-style personalized feeds and the immersion of short-form video apps, but differentiated through food battles, recipe utility, and structured food metadata.
+
+The app should prioritize immediate discovery on open, low-friction actions in-feed, and fast creation flows. Users should find food videos, dish battles, recipes, and creator posts immediately without needing to build a social graph first.
+
+The home screen must be a personalized vertical feed. The Explore screen must be interest- and intent-based. The Create flow must support dish posts, recipe clips, and battles. The product must emphasize vote, save, and share as primary behaviors, not just likes.
+```
+
+### UI instruction
+
+```text
+Design the app like a modern mobile content platform with minimal chrome and full-screen or near-full-screen content cards. Use a bottom tab bar with For You, Explore, Create, Activity, and Profile. Use a right-side action rail in the feed for like, comment, save, and share. Make each content type have one dominant action: battles = vote, recipe clips = save, showcase dishes = share/save.
+```
+
+### Product differentiation instruction
+
+```text
+Differentiate this product from generic social apps by using structured food metadata, battle mechanics, practical save flows, and content relevance based on cuisine, dietary needs, occasion, meal type, city, and creator performance. Make the app useful for both entertainment and utility.
+```
+
+### MVP instruction
+
+```text
+Build only the MVP foundations first: authentication, onboarding preferences, personalized feed, explore categories, create post flow, create battle flow, voting, saves, shares, comments, profile stats, and lightweight moderation. Use mocked seed data where necessary but structure the code so it can connect cleanly to PostgreSQL and object storage.
+```
+
+## Screen-by-screen product requirements
+
+### 1. Splash / auth
+
+- Clean logo
+- Sign up / sign in
+- Optional guest browsing later, not required for MVP
+
+### 2. Onboarding
+
+- Choose tastes and interests
+- Seed interaction preferences
+- Explain core app value briefly: discover, vote, save, share
+
+### 3. For You
+
+- Open directly into content
+- Vertical swipe feed
+- Feed cards with dynamic layouts by post type
+- Primary action per card
+
+### 4. Explore
+
+- Search + chips + shelves
+- Trend collections
+- Local content
+
+### 5. Create
+
+- Modal or dedicated flow
+- Choose post type
+- Upload media
+- Add metadata
+- Publish
+
+### 6. Battle detail
+
+- Vote interaction
+- Results and comments
+- Share battle
+
+### 7. Recipe detail
+
+- Ingredients or structured tips later
+- Save and share prominent
+
+### 8. Activity
+
+- Notifications grouped by relevance
+
+### 9. Profile
+
+- Posts, saved, stats, wins, badges
+
+## UX rules Replit must follow
+
+1. No cluttered dashboards as the home screen.
+2. No profile-first architecture.
+3. No equal emphasis on all actions.
+4. No generic social naming without food logic.
+5. No creation flow longer than necessary.
+6. No hidden save/share actions.
+7. No empty cards without structured metadata.
+8. No dead-end screens; every screen should lead to discovery, action, or contribution.
+
+## Seed data requirements
+
+Ask Replit to generate realistic seed data for testing.
+
+### Users
+
+- Home cooks
+- Food creators
+- Toronto food accounts
+- Competitive judges
+
+### Content
+
+- Burger battle
+- High-protein meal prep clip
+- Cheap pasta recipe
+- Toronto ramen showdown
+- Fine dining plating entry
+- Dessert challenge post
+
+### Tags
+
+- city tags
+- cuisine tags
+- dietary tags
+- occasion tags
+- battle types
+
+## Event tracking requirements
+
+Track these actions from day one:
+
+- feed_view
+- feed_complete
+- feed_skip
+- like_post
+- save_post
+- share_post
+- vote_battle
+- comment_post
+- create_post
+- create_battle
+- join_challenge
+
+These events will later support feed quality and product decisions.
+
+## Success metrics
+
+The MVP should optimize for:
+
+- Time to first meaningful content
+- Save rate per session
+- Share rate per session
+- Votes per active user
+- Post creation completion rate
+- Challenge participation rate
+- 7-day retention
+
+## Build order for Replit
+
+### Phase 1
+
+- Set up project scaffold
+- Auth
+- DB schema
+- Seed data
+- Core navigation
+
+### Phase 2
+
+- For You feed
+- Explore
+- Profile
+- Activity
+
+### Phase 3
+
+- Create post
+- Create battle
+- Vote system
+- Saves and comments
+
+### Phase 4
+
+- Share objects
+- Ranking logic
+- Admin moderation
+- Analytics events
+
+## Final instruction block for Replit
+
+```text
+Build a production-structured MVP of PairPlate / FineFeud inside Replit using Next.js, TypeScript, Tailwind, PostgreSQL, and Prisma. The app must be mobile-first and content-first. The default experience should be a personalized feed of food content, battles, and recipes. Users should be able to discover relevant content instantly, vote on battles, save useful content, share individual posts, and create content with structured food metadata.
+
+Do not build this like a generic social network. Build it like a food discovery engine with battle mechanics. Prioritize usefulness, discovery, and low-friction interaction. Use clean architecture, reusable components, mock seed data, and clear separation of content types. The codebase should be ready to extend after the MVP.
+```
+
+## Closing product note
+
+The highest-probability version of this app is not “Instagram for food.” It is a content ranking and interaction product for food decisions. That means relevance, usefulness, battle logic, saveability, and shareability matter more than social complexity. The layout should feel familiar because it borrows proven content-discovery patterns, but the product should feel distinct because it solves food-specific user jobs better than generic social apps. [support.tiktok](https://support.tiktok.com/en/getting-started/for-you)

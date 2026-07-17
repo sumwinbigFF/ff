@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "PairPlate"
+version = "1.0.0"
+id = "artifacts/pairplate"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21419
+
+[services.development]
+run = "pnpm --filter @workspace/pairplate run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/pairplate", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/pairplate/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21419"
+BASE_PATH = "/"

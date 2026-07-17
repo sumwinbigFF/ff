@@ -1,22 +1,39 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: PairPlate API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: feed
+    description: Personalized and explore feeds
+  - name: posts
+    description: Post management
+  - name: battles
+    description: Battle management and voting
+  - name: comments
+    description: Comment management
+  - name: saves
+    description: Save / bookmark management
+  - name: challenges
+    description: Challenge browsing
+  - name: profile
+    description: User profile and stats
+  - name: preferences
+    description: Onboarding and taste preferences
+  - name: activity
+    description: Notifications and activity feed
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +41,608 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ─── FEED ────────────────────────────────────────────────────────────────────
+  /feed:
+    get:
+      operationId: getFeed
+      tags: [feed]
+      summary: Personalized For You feed
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Feed items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedPage"
+
+  /explore:
+    get:
+      operationId: getExplore
+      tags: [feed]
+      summary: Explore with search, tags, and category filters
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: tag
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: type
+          in: query
+          schema:
+            type: ["string", "null"]
+            enum: [dish, recipe, battle, challenge_entry, roundup, null]
+        - name: cursor
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 12
+      responses:
+        "200":
+          description: Explore results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedPage"
+
+  /explore/shelves:
+    get:
+      operationId: getExploreShelves
+      tags: [feed]
+      summary: Curated shelves for explore screen (trending, battles, creators, etc.)
+      responses:
+        "200":
+          description: Shelves
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExploreShelvesResponse"
+
+  /trending:
+    get:
+      operationId: getTrending
+      tags: [feed]
+      summary: Trending tags and posts right now
+      responses:
+        "200":
+          description: Trending data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrendingResponse"
+
+  # ─── POSTS ───────────────────────────────────────────────────────────────────
+  /posts:
+    get:
+      operationId: getPosts
+      tags: [posts]
+      summary: List posts (all or by creator)
+      parameters:
+        - name: creatorId
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: type
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: cursor
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 12
+      responses:
+        "200":
+          description: Posts list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostPage"
+    post:
+      operationId: createPost
+      tags: [posts]
+      summary: Create a new post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+
+  /posts/{id}:
+    get:
+      operationId: getPost
+      tags: [posts]
+      summary: Get a single post
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+        "404":
+          description: Not found
+    delete:
+      operationId: deletePost
+      tags: [posts]
+      summary: Delete a post
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── BATTLES ─────────────────────────────────────────────────────────────────
+  /battles:
+    get:
+      operationId: getBattles
+      tags: [battles]
+      summary: List battles
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: ["string", "null"]
+            enum: [active, ended, null]
+        - name: cursor
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 12
+      responses:
+        "200":
+          description: Battles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BattlePage"
+    post:
+      operationId: createBattle
+      tags: [battles]
+      summary: Create a new battle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BattleInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Battle"
+
+  /battles/{id}:
+    get:
+      operationId: getBattle
+      tags: [battles]
+      summary: Get battle with vote counts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Battle detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BattleDetail"
+        "404":
+          description: Not found
+
+  /battles/{id}/vote:
+    post:
+      operationId: voteBattle
+      tags: [battles]
+      summary: Cast a vote on a battle
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoteInput"
+      responses:
+        "200":
+          description: Updated battle stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BattleDetail"
+        "409":
+          description: Already voted
+
+  /battles/leaderboard:
+    get:
+      operationId: getBattleLeaderboard
+      tags: [battles]
+      summary: Top creators by battle wins
+      responses:
+        "200":
+          description: Leaderboard entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LeaderboardEntry"
+
+  # ─── COMMENTS ────────────────────────────────────────────────────────────────
+  /posts/{id}/comments:
+    get:
+      operationId: listComments
+      tags: [comments]
+      summary: Get comments for a post
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Comments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Comment"
+    post:
+      operationId: createComment
+      tags: [comments]
+      summary: Post a comment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommentInput"
+      responses:
+        "201":
+          description: Comment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+
+  # ─── SAVES ───────────────────────────────────────────────────────────────────
+  /saves:
+    get:
+      operationId: getSaves
+      tags: [saves]
+      summary: Get current user's saved posts
+      parameters:
+        - name: collection
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Saved posts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Save"
+    post:
+      operationId: createSave
+      tags: [saves]
+      summary: Save a post to a collection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveInput"
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Save"
+
+  /saves/{postId}:
+    delete:
+      operationId: deleteSave
+      tags: [saves]
+      summary: Unsave a post
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── CHALLENGES ──────────────────────────────────────────────────────────────
+  /challenges:
+    get:
+      operationId: getChallenges
+      tags: [challenges]
+      summary: List active challenges
+      responses:
+        "200":
+          description: Challenges
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Challenge"
+
+  /challenges/{id}:
+    get:
+      operationId: getChallenge
+      tags: [challenges]
+      summary: Get challenge detail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Challenge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Challenge"
+
+  # ─── PROFILE ─────────────────────────────────────────────────────────────────
+  /profile:
+    get:
+      operationId: getProfile
+      tags: [profile]
+      summary: Get current user's profile
+      responses:
+        "200":
+          description: Profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+    patch:
+      operationId: updateProfile
+      tags: [profile]
+      summary: Update profile fields
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileUpdate"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+
+  /profile/stats:
+    get:
+      operationId: getProfileStats
+      tags: [profile]
+      summary: Get stats for current user (wins, saves earned, shares, etc.)
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileStats"
+
+  /users/{id}/profile:
+    get:
+      operationId: getUserProfile
+      tags: [profile]
+      summary: Get any user's public profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Public profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+
+  # ─── PREFERENCES ─────────────────────────────────────────────────────────────
+  /preferences:
+    get:
+      operationId: getPreferences
+      tags: [preferences]
+      summary: Get user taste preferences
+      responses:
+        "200":
+          description: Preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPreferences"
+    put:
+      operationId: savePreferences
+      tags: [preferences]
+      summary: Save onboarding taste preferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserPreferencesInput"
+      responses:
+        "200":
+          description: Saved preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPreferences"
+
+  # ─── AUTH ─────────────────────────────────────────────────────────────────────
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [profile]
+      summary: Get currently authenticated user (or null)
+      responses:
+        "200":
+          description: Current user or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [profile]
+      summary: Log in with username and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        "401":
+          description: Invalid credentials
+
+  /auth/register:
+    post:
+      operationId: register
+      tags: [profile]
+      summary: Register a new account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterInput"
+      responses:
+        "201":
+          description: Registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [profile]
+      summary: Log out current session
+      responses:
+        "204":
+          description: Logged out
+
+  # ─── ACTIVITY ────────────────────────────────────────────────────────────────
+  /activity:
+    get:
+      operationId: getActivity
+      tags: [activity]
+      summary: Get notifications and activity for current user
+      responses:
+        "200":
+          description: Activity items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+
+  # ─── FEED EVENTS (tracking) ────────────────────────────────────────────────
+  /events:
+    post:
+      operationId: trackEvent
+      tags: [feed]
+      summary: Track a feed interaction event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeedEventInput"
+      responses:
+        "204":
+          description: Tracked
+
+# ─── SCHEMAS ─────────────────────────────────────────────────────────────────
 components:
   schemas:
     HealthStatus:
@@ -31,6 +650,536 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    # ── User / Auth ──────────────────────────────────────────────────────────
+    CurrentUser:
+      type: object
+      properties:
+        id:
+          type: ["integer", "null"]
+        username:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+        avatarUrl:
+          type: ["string", "null"]
+        bio:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        skillLevel:
+          type: ["string", "null"]
+        onboardingComplete:
+          type: boolean
+      required: [onboardingComplete]
+
+    LoginInput:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+      required: [username, password]
+
+    RegisterInput:
+      type: object
+      properties:
+        username:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+        city:
+          type: ["string", "null"]
+      required: [username, email, password]
+
+    Profile:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        avatarUrl:
+          type: ["string", "null"]
+        bio:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        skillLevel:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required: [id, username, createdAt]
+
+    ProfileUpdate:
+      type: object
+      properties:
+        bio:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        skillLevel:
+          type: ["string", "null"]
+        avatarUrl:
+          type: ["string", "null"]
+
+    ProfileStats:
+      type: object
+      properties:
+        battleWins:
+          type: integer
+        savesEarned:
+          type: integer
+        sharesEarned:
+          type: integer
+        totalPosts:
+          type: integer
+        challengeEntries:
+          type: integer
+        votesReceived:
+          type: integer
+      required: [battleWins, savesEarned, sharesEarned, totalPosts, challengeEntries, votesReceived]
+
+    # ── Preferences ──────────────────────────────────────────────────────────
+    UserPreferences:
+      type: object
+      properties:
+        cuisineTags:
+          type: array
+          items:
+            type: string
+        dietaryTags:
+          type: array
+          items:
+            type: string
+        interestTags:
+          type: array
+          items:
+            type: string
+        localTags:
+          type: array
+          items:
+            type: string
+      required: [cuisineTags, dietaryTags, interestTags, localTags]
+
+    UserPreferencesInput:
+      type: object
+      properties:
+        cuisineTags:
+          type: array
+          items:
+            type: string
+        dietaryTags:
+          type: array
+          items:
+            type: string
+        interestTags:
+          type: array
+          items:
+            type: string
+        localTags:
+          type: array
+          items:
+            type: string
+      required: [cuisineTags, dietaryTags, interestTags, localTags]
+
+    # ── Posts ────────────────────────────────────────────────────────────────
+    Post:
+      type: object
+      properties:
+        id:
+          type: integer
+        creatorId:
+          type: integer
+        creatorUsername:
+          type: string
+        creatorAvatarUrl:
+          type: ["string", "null"]
+        type:
+          type: string
+          enum: [dish, recipe, battle, challenge_entry, roundup]
+        title:
+          type: string
+        caption:
+          type: ["string", "null"]
+        mediaUrl:
+          type: ["string", "null"]
+        thumbnailUrl:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        cuisineTag:
+          type: ["string", "null"]
+        dietaryTag:
+          type: ["string", "null"]
+        difficulty:
+          type: ["string", "null"]
+        prepTime:
+          type: ["string", "null"]
+        savesCount:
+          type: integer
+        commentsCount:
+          type: integer
+        isSaved:
+          type: boolean
+        createdAt:
+          type: string
+      required: [id, creatorId, creatorUsername, type, title, savesCount, commentsCount, isSaved, createdAt]
+
+    PostInput:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [dish, recipe, battle, challenge_entry, roundup]
+        title:
+          type: string
+        caption:
+          type: ["string", "null"]
+        mediaUrl:
+          type: ["string", "null"]
+        thumbnailUrl:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        cuisineTag:
+          type: ["string", "null"]
+        dietaryTag:
+          type: ["string", "null"]
+        difficulty:
+          type: ["string", "null"]
+        prepTime:
+          type: ["string", "null"]
+        challengeId:
+          type: ["integer", "null"]
+      required: [type, title]
+
+    PostPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Post"
+        nextCursor:
+          type: ["integer", "null"]
+      required: [items, nextCursor]
+
+    # ── Feed ─────────────────────────────────────────────────────────────────
+    FeedItem:
+      type: object
+      properties:
+        post:
+          $ref: "#/components/schemas/Post"
+        battle:
+          $ref: "#/components/schemas/BattleDetail"
+        primaryAction:
+          type: string
+          enum: [vote, save, share, cook, challenge]
+      required: [post, primaryAction]
+
+    FeedPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedItem"
+        nextCursor:
+          type: ["integer", "null"]
+      required: [items, nextCursor]
+
+    ExploreShelf:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        type:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Post"
+      required: [id, title, type, items]
+
+    ExploreShelvesResponse:
+      type: object
+      properties:
+        shelves:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExploreShelf"
+      required: [shelves]
+
+    TrendingTag:
+      type: object
+      properties:
+        tag:
+          type: string
+        postCount:
+          type: integer
+      required: [tag, postCount]
+
+    TrendingResponse:
+      type: object
+      properties:
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrendingTag"
+        posts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Post"
+      required: [tags, posts]
+
+    # ── Battles ──────────────────────────────────────────────────────────────
+    Battle:
+      type: object
+      properties:
+        id:
+          type: integer
+        postId:
+          type: integer
+        sideALabel:
+          type: string
+        sideBLabel:
+          type: string
+        sideAMediaUrl:
+          type: ["string", "null"]
+        sideBMediaUrl:
+          type: ["string", "null"]
+        battleType:
+          type: string
+        votingEndsAt:
+          type: ["string", "null"]
+        revealMode:
+          type: string
+          enum: [immediate, after_vote, after_end]
+        winnerSide:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [active, ended]
+      required: [id, postId, sideALabel, sideBLabel, battleType, revealMode, status]
+
+    BattleDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        postId:
+          type: integer
+        post:
+          $ref: "#/components/schemas/Post"
+        sideALabel:
+          type: string
+        sideBLabel:
+          type: string
+        sideAMediaUrl:
+          type: ["string", "null"]
+        sideBMediaUrl:
+          type: ["string", "null"]
+        battleType:
+          type: string
+        votingEndsAt:
+          type: ["string", "null"]
+        revealMode:
+          type: string
+          enum: [immediate, after_vote, after_end]
+        winnerSide:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [active, ended]
+        sideAVotes:
+          type: integer
+        sideBVotes:
+          type: integer
+        totalVotes:
+          type: integer
+        userVote:
+          type: ["string", "null"]
+      required: [id, postId, post, sideALabel, sideBLabel, battleType, revealMode, status, sideAVotes, sideBVotes, totalVotes]
+
+    BattleInput:
+      type: object
+      properties:
+        postId:
+          type: integer
+        sideALabel:
+          type: string
+        sideBLabel:
+          type: string
+        sideAMediaUrl:
+          type: ["string", "null"]
+        sideBMediaUrl:
+          type: ["string", "null"]
+        battleType:
+          type: string
+        votingDurationHours:
+          type: integer
+          default: 24
+        revealMode:
+          type: string
+          enum: [immediate, after_vote, after_end]
+      required: [postId, sideALabel, sideBLabel, battleType, revealMode]
+
+    BattlePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BattleDetail"
+        nextCursor:
+          type: ["integer", "null"]
+      required: [items, nextCursor]
+
+    VoteInput:
+      type: object
+      properties:
+        side:
+          type: string
+          enum: [a, b]
+      required: [side]
+
+    LeaderboardEntry:
+      type: object
+      properties:
+        userId:
+          type: integer
+        username:
+          type: string
+        avatarUrl:
+          type: ["string", "null"]
+        battleWins:
+          type: integer
+        rank:
+          type: integer
+      required: [userId, username, battleWins, rank]
+
+    # ── Comments ─────────────────────────────────────────────────────────────
+    Comment:
+      type: object
+      properties:
+        id:
+          type: integer
+        postId:
+          type: integer
+        userId:
+          type: integer
+        username:
+          type: string
+        avatarUrl:
+          type: ["string", "null"]
+        body:
+          type: string
+        parentId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+      required: [id, postId, userId, username, body, createdAt]
+
+    CommentInput:
+      type: object
+      properties:
+        body:
+          type: string
+        parentId:
+          type: ["integer", "null"]
+      required: [body]
+
+    # ── Saves ────────────────────────────────────────────────────────────────
+    Save:
+      type: object
+      properties:
+        id:
+          type: integer
+        postId:
+          type: integer
+        post:
+          $ref: "#/components/schemas/Post"
+        collectionName:
+          type: string
+        createdAt:
+          type: string
+      required: [id, postId, post, collectionName, createdAt]
+
+    SaveInput:
+      type: object
+      properties:
+        postId:
+          type: integer
+        collectionName:
+          type: string
+      required: [postId, collectionName]
+
+    # ── Challenges ───────────────────────────────────────────────────────────
+    Challenge:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        rules:
+          type: ["string", "null"]
+        startsAt:
+          type: ["string", "null"]
+        endsAt:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [upcoming, active, ended]
+        entryCount:
+          type: integer
+        thumbnailUrl:
+          type: ["string", "null"]
+      required: [id, title, status, entryCount]
+
+    # ── Activity ─────────────────────────────────────────────────────────────
+    ActivityItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [vote_received, battle_ended, recipe_saved, challenge_reply, comment_reply, battle_challenged]
+        message:
+          type: string
+        postId:
+          type: ["integer", "null"]
+        fromUserId:
+          type: ["integer", "null"]
+        fromUsername:
+          type: ["string", "null"]
+        fromAvatarUrl:
+          type: ["string", "null"]
+        read:
+          type: boolean
+        createdAt:
+          type: string
+      required: [id, type, message, read, createdAt]
+
+    # ── Feed Events ──────────────────────────────────────────────────────────
+    FeedEventInput:
+      type: object
+      properties:
+        postId:
+          type: integer
+        eventType:
+          type: string
+          enum: [feed_view, feed_complete, feed_skip, like_post, save_post, share_post, vote_battle, comment_post, create_post, create_battle, join_challenge]
+        watchSeconds:
+          type: ["integer", "null"]
+      required: [postId, eventType]
